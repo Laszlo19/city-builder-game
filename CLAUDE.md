@@ -297,11 +297,13 @@ Build in **thin vertical slices**: each feature goes through every layer (SimCor
 visuals, basic UI) and the game stays runnable after every step. Never write large amounts of code that can't be run.
 
 1. **Setup:** Unreal 5.8 C++ project, git + LFS, Unreal `.gitignore`, folder layout above.
-2. **Headless SimCore + benchmark** ← *current milestone* (first version done; see `SimCore/README.md`
-   for results and next steps: parallel decisions, spatial index for the near-camera query, real module
-   loader in C++)
+2. **Headless SimCore + benchmark** ← *current milestone* (core, benchmark, C++ module loader and binary
+   save/load all done — see `SimCore/README.md`; remaining next steps: parallel decision pass, spatial index
+   for the near-camera query)
    - clock, grid, citizens (SoA), homes/jobs assignment, schedules, service registry, module loader (C++ port of the
-     manifest/behavior rules the validator already enforces)
+     manifest/behavior rules the validator already enforces — done, with parity tests against `tools/validate.py`)
+   - save/load of the full authoritative state (done): binary, deterministic round-trip; derived indexes rebuilt
+     on load; modules re-bind via `System::onLoad`
    - benchmark: create 1M citizens, run simulated days with commutes, job changes and moving house; report memory and
      milliseconds per simulated hour. Then try 10M to find the ceiling.
 3. **Unreal bridge, ugly on purpose:** a subsystem ticking SimCore, a flat plane map, city-builder camera, grey boxes

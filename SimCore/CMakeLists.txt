@@ -14,6 +14,7 @@ add_library(simcore STATIC
   src/traffic.cpp
   src/json.cpp
   src/modules.cpp
+  src/save.cpp
 )
 target_include_directories(simcore PUBLIC include)
 target_link_libraries(simcore PUBLIC Threads::Threads)

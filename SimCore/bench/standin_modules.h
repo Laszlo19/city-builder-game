@@ -27,6 +27,9 @@ public:
         for (uint32_t c = 0; c < cit.size(); ++c)
             if (cit.ageDays[c] == 18 * 365) edu[c] = roll(c, cit.generation[c]);
     }
+    void onLoad(sim::Simulation& s) override {  // the column already holds saved data; re-bind to it
+        col_ = s.columns().find("education");
+    }
 
 private:
     int col_ = -1;

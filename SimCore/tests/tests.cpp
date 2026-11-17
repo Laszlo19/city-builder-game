@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -296,6 +297,85 @@ static void testModRealDir() {
                 w.registry.segmentIds.size());
 }
 
+// A Simulation with the stand-in systems attached but NOT generated: ready to load into.
+static sim::Simulation makeForLoad(bool modules) {
+    sim::Config cfg;
+    cfg.citizens = 1;
+    cfg.threads = 2;
+    sim::Simulation s(cfg);
+    if (modules) {
+        s.addSystem(std::make_unique<standin::Education>());
+        s.addSystem(std::make_unique<standin::Wealth>());
+    }
+    return s;
+}
+
+static void testSaveLoadRoundTrip() {
+    std::puts("save -> load reproduces the exact state (hash, invariants, snapshot)");
+    auto a = make(20000, 11, 2, true);
+    runDays(a, 3);
+    std::stringstream buf(std::ios::in | std::ios::out | std::ios::binary);
+    CHECK(a.save(buf), "save succeeds");
+
+    auto b = makeForLoad(true);
+    CHECK(b.load(buf), "load succeeds");
+    CHECK(b.stateHash() == a.stateHash(), "loaded state hash matches the saved one");
+    std::string why;
+    CHECK(b.checkInvariants(&why), why.c_str());
+    auto sa = a.snapshot(), sb = b.snapshot();
+    CHECK(sa.population == sb.population && sa.employed == sb.employed && sa.homesFree == sb.homesFree,
+          "snapshot (incl. rebuilt free-slot counters) matches");
+}
+
+static void testSaveLoadContinuation() {
+    std::puts("a loaded sim keeps simulating identically (traffic state survived too)");
+    auto a = make(20000, 12, 2, true);
+    runDays(a, 4);
+    std::stringstream buf(std::ios::in | std::ios::out | std::ios::binary);
+    a.save(buf);
+    auto b = makeForLoad(true);
+    b.load(buf);
+    // Step both forward: identical only if every input to decisions was restored, traffic included.
+    runDays(a, 3);
+    runDays(b, 3);
+    CHECK(a.stateHash() == b.stateHash(), "diverges after loading if any state was missed");
+}
+
+static void testSaveLoadCoreOnly() {
+    std::puts("save/load works with zero modules");
+    auto a = make(20000, 13, 2, false);
+    runDays(a, 2);
+    std::stringstream buf(std::ios::in | std::ios::out | std::ios::binary);
+    a.save(buf);
+    auto b = makeForLoad(false);
+    CHECK(b.load(buf), "core-only load succeeds");
+    CHECK(b.columns().find("education") < 0, "no module means no columns restored");
+    CHECK(b.stateHash() == a.stateHash(), "core-only hash matches");
+}
+
+static void testSaveLoadToFile() {
+    std::puts("save/load through a file round-trips");
+    namespace fs = std::filesystem;
+    fs::path path = fs::temp_directory_path() / "simcore_savetest.bin";
+    auto a = make(15000, 14, 2, true);
+    runDays(a, 2);
+    CHECK(a.saveToFile(path.string()), "write file");
+    auto b = makeForLoad(true);
+    CHECK(b.loadFromFile(path.string()), "read file");
+    CHECK(b.stateHash() == a.stateHash(), "file round-trip hash matches");
+    std::error_code ec;
+    fs::remove(path, ec);
+}
+
+static void testSaveLoadRejectsGarbage() {
+    std::puts("loading a bad stream fails cleanly instead of corrupting a sim");
+    auto b = makeForLoad(true);
+    std::stringstream empty(std::ios::in | std::ios::out | std::ios::binary);
+    CHECK(!b.load(empty), "empty stream rejected");
+    std::stringstream junk("not a simcore save file", std::ios::in | std::ios::out | std::ios::binary);
+    CHECK(!b.load(junk), "wrong magic rejected");
+}
+
 int main() {
     testInvariants();
     testDeterminism();
@@ -303,6 +383,11 @@ int main() {
     testSchedule();
     testQuery();
     testLifeCycle();
+    testSaveLoadRoundTrip();
+    testSaveLoadContinuation();
+    testSaveLoadCoreOnly();
+    testSaveLoadToFile();
+    testSaveLoadRejectsGarbage();
     testModLoadOrder();
     testModCoreMissing();
     testModDuplicateProvider();

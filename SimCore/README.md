@@ -42,6 +42,23 @@ Every citizen is real: persistent home, job, schedule and identity (index + gene
   cached as a zone-to-zone travel-time table that schedules read.
 - **Determinism:** same seed produces the same state regardless of thread count (tested).
 
+## Modules and saving
+
+- **Module loader** (`modules.h`): the runtime counterpart of `tools/validate.py`, in plain C++20. It
+  discovers modules (folder or in-memory source; `.zip` later), resolves dependencies the way the game
+  loads them (cascade-disable on missing deps, Core required, topological order with cycle detection),
+  registers what each module `provides`, and loads buildings/segments with the same graceful degradation
+  the validator checks (content needing a missing module is kept as a placeholder, unknown resources/coverage
+  are ignored). A test loads the real `Modules/` folder and checks it produces the same load order and counts
+  as the validator. It reads JSON through a small hand-rolled parser (`json.h`), so SimCore stays dependency-free.
+- **Save / load** (`Simulation::save`/`load`, `saveToFile`/`loadFromFile`): binary, little-endian, PC-only.
+  Only authoritative state is written — config, clock, buildings, citizens, module columns and the traffic
+  congestion state; everything derivable (per-zone lists, free-slot counters, the education column index) is
+  rebuilt on load. A loaded sim continues bit-identically to the original (tested by stepping both forward and
+  comparing state hashes). Modules re-bind to restored columns in `System::onLoad`. *Next:* per-module binary
+  save sections with length framing, so a missing module's section is skipped (per-citizen module data already
+  persists generically through the Columns section).
+
 ## First results (cloud VM: 2 vCPUs of a 2.1 GHz Intel Xeon, 7 GB RAM)
 
 | Citizens | Memory | Generation | Simulated hour (avg) | Nightly traffic | Near-camera query |

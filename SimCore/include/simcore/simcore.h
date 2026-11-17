@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iosfwd>
 #include <memory>
 #include <string>
 #include <vector>
@@ -100,6 +101,10 @@ public:
     double busiestRoadLoad() const { return maxRatio_; }     // trips / capacity on the busiest edge
     size_t bytes() const;
 
+    // Serialization (the congestion state must survive a save so commutes stay identical).
+    void save(std::ostream& os) const;
+    bool load(std::istream& is);
+
 private:
     struct Edge { uint16_t from, to; float freeMin; float capPerDay; float costMin; };
     int side_ = 0, n_ = 0;
@@ -133,6 +138,9 @@ public:
     virtual const char* name() const = 0;
     virtual void onGenerate(Simulation&) {}  // population exists; register/fill columns here
     virtual void onDay(Simulation&) {}       // once per simulated day, at 00:00
+    // After a load, state (incl. module columns) is already restored; onGenerate did NOT run.
+    // Re-bind to it here (e.g. cache the index of a column this module owns). Never fill data.
+    virtual void onLoad(Simulation&) {}
 };
 
 class Simulation {
@@ -142,6 +150,14 @@ public:
     void addSystem(std::unique_ptr<System> s) { systems_.push_back(std::move(s)); }
     void generate();   // city + population + homes + jobs + initial traffic
     void stepHour();   // advance one simulated hour
+
+    // Save/load the full authoritative state (binary, little-endian; PC platforms only). Load
+    // overwrites everything, rebuilds the derived indexes, and calls System::onLoad on attached
+    // systems so modules can re-bind. Returns false on a bad magic, version or truncated stream.
+    bool save(std::ostream& os) const;
+    bool load(std::istream& is);
+    bool saveToFile(const std::string& path) const;
+    bool loadFromFile(const std::string& path);
 
     uint32_t day() const { return day_; }
     uint32_t hour() const { return hour_; }
@@ -171,6 +187,7 @@ public:
 private:
     void generateCity();
     void generatePopulation();
+    void rebuildIndices();  // reconstruct per-zone lists / free counters / eduCol_ from buildings
     void dailyDecision(uint32_t c);
     void ageEveryone();
     void updateTraffic();
