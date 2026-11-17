@@ -1,0 +1,12 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "formatVersion": 1,
+  "id": "Police",
+  "name": "Police.Module.Name",
+  "description": "Police.Module.Description",
+  "version": "0.1.0",
+  "author": "You",
+  "dependencies": { "Core": ">=0.1.0", "Crime": ">=0.1.0" },
+  "optionalDependencies": { "Power": ">=0.1.0" },
+  "logic": { "scripts": ["logic/police_events.lua"] }
+}

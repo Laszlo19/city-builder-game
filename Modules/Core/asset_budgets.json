@@ -1,0 +1,12 @@
+{
+  "description": "Per-category limits for 3D assets. tools/validate.py checks every mesh against these. Numbers are starting points; tune them with the Unreal rendering stress test on the minimum-spec PC.",
+  "lodTriangleRatio": 0.5,
+  "categories": {
+    "building": { "maxTrianglesLod0": 20000,  "minLods": 3, "maxTextureSize": 2048 },
+    "landmark": { "maxTrianglesLod0": 150000, "minLods": 4, "maxTextureSize": 4096 },
+    "prop":     { "maxTrianglesLod0": 3000,   "minLods": 2, "maxTextureSize": 1024 },
+    "segment":  { "maxTrianglesLod0": 2000,   "minLods": 2, "maxTextureSize": 1024 },
+    "citizen":  { "maxTrianglesLod0": 8000,   "minLods": 4, "maxTextureSize": 1024 },
+    "vehicle":  { "maxTrianglesLod0": 10000,  "minLods": 3, "maxTextureSize": 1024 }
+  }
+}

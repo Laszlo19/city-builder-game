@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "segment.schema.json",
+  "title": "Network segment definition",
+  "description": "One file per segment type, in a module's segments/ folder. A segment is a drawable piece of a network (a road, a rail track, a power line, a pipe): the player draws it as a curve and it is tiled along that curve, instead of being placed as a footprint like a building. The network it belongs to decides whether it is a transport segment (lanes, speed, capacity) or a distribution segment (throughput). The validator checks the right block against the network's kind.",
+  "type": "object",
+  "required": ["id", "nameKey", "network", "width", "mesh"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": {
+      "description": "Unique id, prefixed with the module id: 'Roads.Avenue'. Shares the content id space with buildings.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*\\.[A-Za-z0-9.]+$"
+    },
+    "nameKey": { "description": "Localization key for the name.", "type": "string" },
+    "descriptionKey": { "description": "Localization key for the tooltip text.", "type": "string" },
+    "network": {
+      "description": "Id of the network type this segment belongs to, as declared by some loaded module's provides.networkTypes (e.g. 'road', 'power_line'). Its kind (transport/distribution) selects which of the 'transport'/'distribution' blocks below applies.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "tab": { "description": "Build-menu tab this appears in (optional; a segment can also be offered only through its network's draw tool).", "type": "string" },
+    "sortOrder": { "description": "Lower appears first within the tab.", "type": "integer", "default": 100 },
+    "tags": {
+      "description": "Free-form tags for search, filters and policies.",
+      "type": "array", "items": { "type": "string" }, "uniqueItems": true
+    },
+    "width": {
+      "description": "Right-of-way width in grid cells (the strip the segment occupies along its length).",
+      "type": "integer", "minimum": 1, "maximum": 64
+    },
+    "level": {
+      "description": "Where the segment sits relative to the ground. 'ground' = surface, 'elevated' = bridge/viaduct/elevated rail, 'underground' = tunnel/subway/buried pipe.",
+      "enum": ["ground", "elevated", "underground"],
+      "default": "ground"
+    },
+    "cost": {
+      "description": "Costs are per grid cell of length, not per segment.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "build": { "description": "One-off build cost per cell of length.", "type": "number", "minimum": 0 },
+        "upkeep": { "description": "Per cell of length, per in-game month.", "type": "number", "minimum": 0 }
+      }
+    },
+    "mesh": {
+      "description": "Geometry tiled along the drawn curve (a cross-section/profile extruded along the spline), not a single placed model.",
+      "type": "object",
+      "required": ["profile"],
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "description": "glTF/GLB cross-section repeated along the segment's length, relative to the module root.",
+          "type": "string", "pattern": "\\.(glb|gltf)$"
+        },
+        "lods": {
+          "description": "Lower-detail profiles after 'profile' (LOD1, LOD2...), each roughly half the triangles of the previous one.",
+          "type": "array", "items": { "type": "string", "pattern": "\\.(glb|gltf)$" }
+        }
+      }
+    },
+    "assetCategory": {
+      "description": "Which asset budget applies (Core/asset_budgets.json). Default 'segment' for ordinary road/track/pipe profiles; 'landmark' for signature elevated structures.",
+      "enum": ["segment", "landmark"],
+      "default": "segment"
+    },
+    "icon": { "description": "PNG file, relative to the module root.", "type": "string", "pattern": "\\.png$" },
+    "transport": {
+      "description": "Only for segments on a 'transport' network (roads, rail). Feeds the core travel-time service and the traffic model.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lanes", "speedLimit"],
+      "properties": {
+        "lanes": { "description": "Total number of travel lanes across the whole width.", "type": "integer", "minimum": 1, "maximum": 32 },
+        "oneWay": { "description": "If true, every lane runs in the draw direction.", "type": "boolean", "default": false },
+        "speedLimit": { "description": "Free-flow speed in km/h (used as the uncongested speed in the BPR curve).", "type": "number", "exclusiveMinimum": 0 },
+        "capacityPerLane": { "description": "Vehicles per hour per lane at capacity (the BPR curve's reference flow).", "type": "integer", "exclusiveMinimum": 0, "default": 1800 },
+        "carries": {
+          "description": "Vehicle classes allowed on this segment (e.g. 'car', 'truck', 'bus', 'tram', 'train'). Classes are defined by the modules that move vehicles; omit to allow the network's default.",
+          "type": "array", "items": { "type": "string" }, "uniqueItems": true
+        }
+      }
+    },
+    "distribution": {
+      "description": "Only for segments on a 'distribution' network (power lines, pipes). The resource carried comes from the network type, not restated here.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capacity"],
+      "properties": {
+        "capacity": { "description": "Maximum resource units carried per cell width, per tick.", "type": "number", "exclusiveMinimum": 0 },
+        "lossPerCell": { "description": "Fraction of the carried resource lost per cell of length (0 = lossless).", "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
+      }
+    },
+    "requires": {
+      "description": "Other modules this one segment needs (cross-module content, e.g. a Bus module adding a bus-lane road into the Roads network). If any is missing, only this segment is skipped. Each must also be listed in the manifest's dependencies or optionalDependencies.",
+      "type": "array", "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" }, "uniqueItems": true
+    },
+    "placement": {
+      "description": "Terrain rules for where this segment can be drawn. Omitted = anywhere the network allows.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxSlope": { "description": "Maximum grade in degrees the segment can climb.", "type": "number", "minimum": 0, "maximum": 90 },
+        "minElevation": { "description": "Metres above sea level.", "type": "number" },
+        "maxElevation": { "type": "number" },
+        "terrain": {
+          "description": "Required terrain tags from the map's terrain layer, e.g. 'coast' for a bridge pier or 'water' for a canal.",
+          "type": "array", "items": { "type": "string" }, "uniqueItems": true
+        }
+      }
+    }
+  }
+}

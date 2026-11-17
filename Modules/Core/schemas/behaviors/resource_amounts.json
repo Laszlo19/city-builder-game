@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Resource amounts (used by Consumes and Produces)",
+  "description": "Resource name -> amount per in-game hour. Resources come from modules (Power adds 'power'). If no loaded module provides a resource, that line is ignored and the building still works.",
+  "type": "object",
+  "minProperties": 1,
+  "additionalProperties": { "type": "number", "minimum": 0 }
+}

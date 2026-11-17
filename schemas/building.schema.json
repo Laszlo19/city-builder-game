@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "building.schema.json",
+  "title": "Building definition",
+  "description": "One file per building, in a module's buildings/ folder. Roads and tracks get their own schemas.",
+  "type": "object",
+  "required": ["id", "nameKey", "tab", "footprint", "mesh", "icon", "behaviors"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": {
+      "description": "Unique id, prefixed with the module id: 'Police.SmallStation'.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*\\.[A-Za-z0-9.]+$"
+    },
+    "nameKey": { "description": "Localization key for the name.", "type": "string" },
+    "descriptionKey": { "description": "Localization key for the tooltip text.", "type": "string" },
+    "tab": { "description": "Id of the build-menu tab this appears in.", "type": "string" },
+    "sortOrder": { "description": "Lower appears first within the tab.", "type": "integer", "default": 100 },
+    "tags": {
+      "description": "Free-form tags for search, filters and policies.",
+      "type": "array", "items": { "type": "string" }, "uniqueItems": true
+    },
+    "footprint": {
+      "description": "Size in grid cells.",
+      "type": "object",
+      "required": ["width", "depth"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "depth": { "type": "integer", "minimum": 1, "maximum": 64 }
+      }
+    },
+    "mesh": { "description": "glTF/GLB file, relative to the module root.", "type": "string", "pattern": "\\.(glb|gltf)$" },
+    "assetCategory": {
+      "description": "Which asset budget applies (Core/asset_budgets.json): limits triangles, LOD count and texture size.",
+      "enum": ["building", "landmark", "prop"],
+      "default": "building"
+    },
+    "lods": {
+      "description": "Lower-detail meshes after 'mesh' (LOD1, LOD2...), each roughly half the triangles of the previous one.",
+      "type": "array", "items": { "type": "string", "pattern": "\\.(glb|gltf)$" }
+    },
+    "icon": { "description": "PNG file, relative to the module root.", "type": "string", "pattern": "\\.png$" },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "build": { "type": "number", "minimum": 0 },
+        "upkeep": { "description": "Per in-game month.", "type": "number", "minimum": 0 }
+      }
+    },
+    "placeholder": {
+      "description": "Core placeholder used if this building's module is missing when a save loads.",
+      "type": "string",
+      "default": "Core.Placeholder.Building"
+    },
+    "isPlaceholder": {
+      "description": "Only true for the core placeholders themselves.",
+      "type": "boolean", "default": false
+    },
+    "requires": {
+      "description": "Other modules this one building needs (cross-module content). If any is missing, only this building is skipped; the rest of its module still loads. Each must also be listed in the manifest's dependencies or optionalDependencies so load order is correct.",
+      "type": "array", "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" }, "uniqueItems": true
+    },
+    "placement": {
+      "description": "Terrain rules for where this building can be placed. Omitted = flat ground anywhere.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minSlope": { "description": "Degrees.", "type": "number", "minimum": 0, "maximum": 90 },
+        "maxSlope": { "description": "Degrees. Default for normal buildings is near-flat.", "type": "number", "minimum": 0, "maximum": 90 },
+        "minElevation": { "description": "Metres above sea level.", "type": "number" },
+        "maxElevation": { "type": "number" },
+        "terrain": {
+          "description": "Required terrain tags from the map's terrain layer, e.g. 'mountain', 'coast', 'rock'.",
+          "type": "array", "items": { "type": "string" }, "uniqueItems": true
+        }
+      }
+    },
+    "behaviors": {
+      "description": "Behavior name -> parameters. Names and parameters are checked against the behaviors loaded modules provide.",
+      "type": "object",
+      "additionalProperties": { "type": "object" }
+    }
+  }
+}

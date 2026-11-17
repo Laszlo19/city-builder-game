@@ -1,0 +1,11 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "formatVersion": 1,
+  "id": "Mountain",
+  "name": "Mountain.Module.Name",
+  "description": "Mountain.Module.Description",
+  "version": "0.1.0",
+  "author": "You",
+  "dependencies": { "Core": ">=0.1.0" },
+  "optionalDependencies": { "Police": ">=0.1.0", "Power": ">=0.1.0" }
+}

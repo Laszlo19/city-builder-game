@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "formatVersion": 1,
+  "id": "Core",
+  "name": "Core.Module.Name",
+  "description": "Core.Module.Description",
+  "version": "0.1.0",
+  "author": "You",
+  "provides": {
+    "behaviors": {
+      "Coverage": "schemas/behaviors/coverage.json",
+      "Workplace": "schemas/behaviors/workplace.json",
+      "Housing": "schemas/behaviors/housing.json",
+      "Consumes": "schemas/behaviors/resource_amounts.json",
+      "Produces": "schemas/behaviors/resource_amounts.json"
+    }
+  },
+  "logic": { "native": "CityCore" }
+}

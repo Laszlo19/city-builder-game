@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Coverage behavior",
+  "description": "Provides a coverage type (safety, health, education...) within a radius. Consumers ask the core for coverage at a cell and never know who provides it.",
+  "type": "object",
+  "required": ["provides", "radius"],
+  "additionalProperties": false,
+  "properties": {
+    "provides": { "description": "A coverage type registered by some loaded module.", "type": "string" },
+    "radius": { "description": "In grid cells.", "type": "integer", "minimum": 1, "maximum": 200 },
+    "strength": { "description": "0-1, at the centre. Falls off towards the edge.", "type": "number", "minimum": 0, "maximum": 1, "default": 1 }
+  }
+}

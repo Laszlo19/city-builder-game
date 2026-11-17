@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../schemas/building.schema.json",
+  "id": "Mountain.PolicePost",
+  "nameKey": "Mountain.PolicePost.Name",
+  "descriptionKey": "Mountain.PolicePost.Description",
+  "tab": "Police.Tab",
+  "sortOrder": 50,
+  "tags": [
+    "police",
+    "safety",
+    "service",
+    "mountain"
+  ],
+  "requires": [
+    "Police"
+  ],
+  "footprint": {
+    "width": 2,
+    "depth": 2
+  },
+  "mesh": "meshes/police_post.glb",
+  "lods": [
+    "meshes/police_post_lod1.glb",
+    "meshes/police_post_lod2.glb"
+  ],
+  "icon": "ui/police_post.png",
+  "cost": {
+    "build": 7000,
+    "upkeep": 350
+  },
+  "behaviors": {
+    "Coverage": {
+      "provides": "safety",
+      "radius": 10
+    },
+    "Workplace": {
+      "jobs": 8,
+      "education": "secondary"
+    },
+    "Consumes": {
+      "power": 3
+    }
+  }
+}

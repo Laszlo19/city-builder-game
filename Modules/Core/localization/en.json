@@ -1,0 +1,14 @@
+{
+  "LanguageCode": "en",
+  "LanguageName": "English",
+  "Translations": {
+    "Core.Module.Name": "Core",
+    "Core.Module.Description": "The base simulation. Always loaded.",
+    "Core.Tab.Residential": "Residential",
+    "Core.Tab.Services": "Services",
+    "Core.Tab.Utilities": "Utilities",
+    "Core.Tab.Hidden": "Hidden",
+    "Core.Placeholder.Building.Name": "Missing building",
+    "Core.Placeholder.Building.Description": "This was {originalId} from module {module}, which is not installed. Reinstall the module to restore it."
+  }
+}

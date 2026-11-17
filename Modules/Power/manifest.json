@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "formatVersion": 1,
+  "id": "Power",
+  "name": "Power.Module.Name",
+  "description": "Power.Module.Description",
+  "version": "0.1.0",
+  "author": "You",
+  "dependencies": { "Core": ">=0.1.0" },
+  "provides": {
+    "resources": ["power"],
+    "networkTypes": [ { "id": "power_line", "kind": "distribution", "resource": "power" } ],
+    "tools": [ { "id": "Power.LineTool", "nameKey": "Power.LineTool.Name", "icon": "ui/tool_power_line.png", "tab": "Core.Utilities" } ]
+  },
+  "logic": { "native": "PowerGrid" }
+}

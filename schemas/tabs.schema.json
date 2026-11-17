@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tabs.schema.json",
+  "title": "Build-menu tabs",
+  "description": "A module's ui/tabs.json. Modules can add top-level tabs or sub-tabs under another module's tab.",
+  "type": "object",
+  "required": ["tabs"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "tabs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "nameKey", "icon"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*\\.[A-Za-z0-9.]+$" },
+          "nameKey": { "type": "string" },
+          "icon": { "type": "string", "pattern": "\\.png$" },
+          "parent": { "description": "Id of the parent tab, for sub-tabs.", "type": "string" },
+          "sortOrder": { "type": "integer", "default": 100 }
+        }
+      }
+    }
+  }
+}

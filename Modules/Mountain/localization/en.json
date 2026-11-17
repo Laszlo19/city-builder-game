@@ -1,0 +1,13 @@
+{
+  "LanguageCode": "en",
+  "LanguageName": "English",
+  "Translations": {
+    "Mountain.Module.Name": "Mountain",
+    "Mountain.Module.Description": "Mountain-themed buildings: its own unique ones plus mountain-style versions of other modules' buildings.",
+    "Mountain.Tab.Name": "Mountain",
+    "Mountain.Lodge.Name": "Mountain Lodge",
+    "Mountain.Lodge.Description": "Upscale alpine-style homes.",
+    "Mountain.PolicePost.Name": "Mountain Police Post",
+    "Mountain.PolicePost.Description": "An alpine-style police station. Appears in the Police tab."
+  }
+}

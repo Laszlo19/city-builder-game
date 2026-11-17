@@ -1,0 +1,10 @@
+{
+  "LanguageCode": "ro",
+  "LanguageName": "Română",
+  "Translations": {
+    "Police.Module.Name": "Poliție",
+    "Police.Tab.Name": "Poliție",
+    "Police.SmallStation.Name": "Secție de poliție mică",
+    "Police.Headquarters.Name": "Sediul poliției"
+  }
+}

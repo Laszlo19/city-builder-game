@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../schemas/segment.schema.json",
+  "id": "Roads.TwoLaneStreet",
+  "nameKey": "Roads.TwoLaneStreet.Name",
+  "descriptionKey": "Roads.TwoLaneStreet.Description",
+  "network": "road",
+  "tab": "Roads.Tab",
+  "sortOrder": 10,
+  "tags": ["road", "street", "local"],
+  "width": 2,
+  "cost": { "build": 10, "upkeep": 1 },
+  "mesh": {
+    "profile": "meshes/two_lane_street.glb",
+    "lods": ["meshes/two_lane_street_lod1.glb"]
+  },
+  "icon": "ui/two_lane_street.png",
+  "transport": {
+    "lanes": 2,
+    "speedLimit": 50,
+    "capacityPerLane": 1200,
+    "carries": ["car", "truck", "bus"]
+  }
+}

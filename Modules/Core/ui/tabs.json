@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../schemas/tabs.schema.json",
+  "tabs": [
+    { "id": "Core.Residential", "nameKey": "Core.Tab.Residential", "icon": "ui/tab_residential.png", "sortOrder": 10 },
+    { "id": "Core.Services",    "nameKey": "Core.Tab.Services",    "icon": "ui/tab_services.png",    "sortOrder": 30 },
+    { "id": "Core.Utilities",   "nameKey": "Core.Tab.Utilities",   "icon": "ui/tab_utilities.png",   "sortOrder": 40 },
+    { "id": "Core.Hidden",      "nameKey": "Core.Tab.Hidden",      "icon": "ui/placeholder.png",     "sortOrder": 9999 }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../schemas/segment.schema.json",
+  "id": "Power.Line",
+  "nameKey": "Power.Line.Name",
+  "descriptionKey": "Power.Line.Description",
+  "network": "power_line",
+  "tab": "Core.Utilities",
+  "sortOrder": 20,
+  "tags": ["power", "infrastructure"],
+  "width": 1,
+  "cost": { "build": 5, "upkeep": 0.2 },
+  "mesh": {
+    "profile": "meshes/power_line.glb",
+    "lods": ["meshes/power_line_lod1.glb"]
+  },
+  "icon": "ui/power_line.png",
+  "distribution": {
+    "capacity": 1000,
+    "lossPerCell": 0.001
+  }
+}

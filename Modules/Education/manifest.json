@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "formatVersion": 1,
+  "id": "Education",
+  "name": "Education.Module.Name",
+  "description": "Education.Module.Description",
+  "version": "0.1.0",
+  "author": "You",
+  "dependencies": { "Core": ">=0.1.0" },
+  "provides": {
+    "coverageTypes": ["education"],
+    "citizenColumns": {
+      "education": { "type": "enum", "values": ["none", "primary", "secondary", "higher"], "default": "none" }
+    }
+  },
+  "logic": { "native": "EducationSystem" }
+}

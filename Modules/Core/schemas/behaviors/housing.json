@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Housing behavior",
+  "description": "Homes for citizens. Placeholders keep this so residents are not evicted when a module goes missing.",
+  "type": "object",
+  "required": ["residents"],
+  "additionalProperties": false,
+  "properties": {
+    "residents": { "type": "integer", "minimum": 1 },
+    "wealth": { "enum": ["low", "medium", "high"], "default": "medium" }
+  }
+}

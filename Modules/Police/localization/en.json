@@ -1,0 +1,13 @@
+{
+  "LanguageCode": "en",
+  "LanguageName": "English",
+  "Translations": {
+    "Police.Module.Name": "Police",
+    "Police.Module.Description": "Police stations that provide safety coverage.",
+    "Police.Tab.Name": "Police",
+    "Police.SmallStation.Name": "Small Police Station",
+    "Police.SmallStation.Description": "Keeps streets within {radius} cells safe. Employs {jobs, plural, one{# officer} other{# officers}}.",
+    "Police.Headquarters.Name": "Police Headquarters",
+    "Police.Headquarters.Description": "Large station covering a whole district."
+  }
+}

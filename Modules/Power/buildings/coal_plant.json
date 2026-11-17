@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../schemas/building.schema.json",
+  "id": "Power.CoalPlant",
+  "nameKey": "Power.CoalPlant.Name",
+  "descriptionKey": "Power.CoalPlant.Description",
+  "tab": "Core.Utilities",
+  "sortOrder": 10,
+  "tags": [
+    "power",
+    "industry",
+    "polluting"
+  ],
+  "footprint": {
+    "width": 6,
+    "depth": 6
+  },
+  "mesh": "meshes/coal_plant.glb",
+  "lods": [
+    "meshes/coal_plant_lod1.glb",
+    "meshes/coal_plant_lod2.glb"
+  ],
+  "icon": "ui/coal_plant.png",
+  "cost": {
+    "build": 40000,
+    "upkeep": 1200
+  },
+  "behaviors": {
+    "Produces": {
+      "power": 400
+    },
+    "Workplace": {
+      "jobs": 60,
+      "education": "primary"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schemas/building.schema.json",
+  "id": "Core.Placeholder.Building",
+  "nameKey": "Core.Placeholder.Building.Name",
+  "descriptionKey": "Core.Placeholder.Building.Description",
+  "tab": "Core.Hidden",
+  "footprint": { "width": 1, "depth": 1 },
+  "mesh": "meshes/placeholder_box.glb",
+  "icon": "ui/placeholder.png",
+  "isPlaceholder": true,
+  "tags": ["placeholder"],
+  "behaviors": {}
+}

@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "manifest.schema.json",
+  "title": "Module manifest",
+  "description": "Every module folder (or archive) has exactly one manifest.json at its root.",
+  "type": "object",
+  "required": ["formatVersion", "id", "name", "version"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "formatVersion": {
+      "description": "Version of this manifest format. Lets the game read old modules after the format changes.",
+      "const": 1
+    },
+    "id": {
+      "description": "Unique module id. Every content id in the module must start with '<id>.'",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$"
+    },
+    "name": { "description": "Localization key for the display name.", "type": "string" },
+    "description": { "description": "Localization key for a short description.", "type": "string" },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "author": { "type": "string" },
+    "dependencies": {
+      "description": "Modules that must be loaded first. If one is missing, this module is disabled with a warning.",
+      "$ref": "#/$defs/versionMap"
+    },
+    "optionalDependencies": {
+      "description": "Used if present, ignored if missing. Also forces load order.",
+      "$ref": "#/$defs/versionMap"
+    },
+    "provides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "behaviors": {
+          "description": "Behaviors this module adds, mapped to the schema file that validates their parameters.",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "coverageTypes": {
+          "description": "Coverage kinds other modules may provide/consume, e.g. 'safety', 'health'.",
+          "type": "array", "items": { "type": "string" }, "uniqueItems": true
+        },
+        "resources": {
+          "description": "Resources that can be produced and consumed, e.g. 'power', 'water'.",
+          "type": "array", "items": { "type": "string" }, "uniqueItems": true
+        },
+        "networkTypes": {
+          "description": "Networks built on the core's generic network system. 'transport' networks feed the core travel-time service (roads, rail); 'distribution' networks spread a resource (power lines, pipes).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "kind"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+              "kind": { "enum": ["transport", "distribution"] },
+              "resource": { "description": "For distribution networks: which resource it carries.", "type": "string" }
+            }
+          }
+        },
+        "citizenColumns": {
+          "description": "Extra per-citizen data this module adds. The core only stores id, age, home, job and schedule; everything else comes from modules and disappears with them.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": { "enum": ["u8", "u16", "u32", "i32", "f32", "enum"] },
+              "values": { "description": "For enum columns, in order.", "type": "array", "items": { "type": "string" }, "minItems": 2 },
+              "default": {}
+            },
+            "if": { "properties": { "type": { "const": "enum" } } },
+            "then": { "required": ["type", "values"] }
+          }
+        },
+        "tools": {
+          "description": "Editor/build tools this module adds (road drawing, zone brush...). The core provides the tool framework only.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "nameKey", "icon"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*\\.[A-Za-z0-9.]+$" },
+              "nameKey": { "type": "string" },
+              "icon": { "type": "string", "pattern": "\\.png$" },
+              "tab": { "description": "Build-menu tab the tool appears in.", "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "logic": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "native": {
+          "description": "Name of a compiled C++ module. Only allowed for official modules.",
+          "type": "string"
+        },
+        "scripts": {
+          "description": "Lua scripts, relative to the module root, loaded in order.",
+          "type": "array", "items": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "versionMap": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z][A-Za-z0-9]*$" },
+      "additionalProperties": {
+        "description": "Minimum version, e.g. '>=1.2.0'.",
+        "type": "string",
+        "pattern": "^>=[0-9]+\\.[0-9]+\\.[0-9]+$"
+      }
+    }
+  }
+}

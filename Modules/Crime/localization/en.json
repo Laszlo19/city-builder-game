@@ -1,0 +1,8 @@
+{
+  "LanguageCode": "en",
+  "LanguageName": "English",
+  "Translations": {
+    "Crime.Module.Name": "Crime",
+    "Crime.Module.Description": "Crime rises where safety coverage is low."
+  }
+}

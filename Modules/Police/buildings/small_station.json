@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../schemas/building.schema.json",
+  "id": "Police.SmallStation",
+  "nameKey": "Police.SmallStation.Name",
+  "descriptionKey": "Police.SmallStation.Description",
+  "tab": "Police.Tab",
+  "sortOrder": 10,
+  "tags": [
+    "police",
+    "safety",
+    "service"
+  ],
+  "footprint": {
+    "width": 2,
+    "depth": 3
+  },
+  "mesh": "meshes/small_station.glb",
+  "lods": [
+    "meshes/small_station_lod1.glb",
+    "meshes/small_station_lod2.glb"
+  ],
+  "icon": "ui/small_station.png",
+  "cost": {
+    "build": 8000,
+    "upkeep": 400
+  },
+  "behaviors": {
+    "Coverage": {
+      "provides": "safety",
+      "radius": 12
+    },
+    "Workplace": {
+      "jobs": 20,
+      "education": "secondary"
+    },
+    "Consumes": {
+      "power": 5
+    }
+  }
+}

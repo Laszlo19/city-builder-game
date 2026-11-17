@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../schemas/segment.schema.json",
+  "id": "Roads.Highway",
+  "nameKey": "Roads.Highway.Name",
+  "descriptionKey": "Roads.Highway.Description",
+  "network": "road",
+  "tab": "Roads.Tab",
+  "sortOrder": 30,
+  "tags": ["road", "highway", "limited-access"],
+  "width": 6,
+  "cost": { "build": 60, "upkeep": 8 },
+  "mesh": {
+    "profile": "meshes/highway.glb",
+    "lods": ["meshes/highway_lod1.glb"]
+  },
+  "icon": "ui/highway.png",
+  "transport": {
+    "lanes": 6,
+    "speedLimit": 100,
+    "capacityPerLane": 2000,
+    "carries": ["car", "truck", "bus"]
+  }
+}

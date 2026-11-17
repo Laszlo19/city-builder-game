@@ -1,0 +1,16 @@
+{
+  "LanguageCode": "en",
+  "LanguageName": "English",
+  "Translations": {
+    "Roads.Module.Name": "Roads",
+    "Roads.Module.Description": "Streets, avenues and highways. Plugs into the core travel-time service.",
+    "Roads.Tab.Name": "Roads",
+    "Roads.DrawTool.Name": "Draw Road",
+    "Roads.TwoLaneStreet.Name": "Two-lane Street",
+    "Roads.TwoLaneStreet.Description": "A basic local street. Cheap, slow, low capacity.",
+    "Roads.Avenue.Name": "Avenue",
+    "Roads.Avenue.Description": "A four-lane arterial for moving traffic between districts.",
+    "Roads.Highway.Name": "Highway",
+    "Roads.Highway.Description": "Six fast lanes for long-distance and through traffic. No direct building access."
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../schemas/segment.schema.json",
+  "id": "Roads.Avenue",
+  "nameKey": "Roads.Avenue.Name",
+  "descriptionKey": "Roads.Avenue.Description",
+  "network": "road",
+  "tab": "Roads.Tab",
+  "sortOrder": 20,
+  "tags": ["road", "avenue", "arterial"],
+  "width": 4,
+  "cost": { "build": 24, "upkeep": 3 },
+  "mesh": {
+    "profile": "meshes/avenue.glb",
+    "lods": ["meshes/avenue_lod1.glb"]
+  },
+  "icon": "ui/avenue.png",
+  "transport": {
+    "lanes": 4,
+    "speedLimit": 60,
+    "capacityPerLane": 1500,
+    "carries": ["car", "truck", "bus"]
+  }
+}

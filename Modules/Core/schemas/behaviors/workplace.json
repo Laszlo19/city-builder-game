@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Workplace behavior",
+  "description": "Offers jobs that citizens can take.",
+  "type": "object",
+  "required": ["jobs"],
+  "additionalProperties": false,
+  "properties": {
+    "jobs": { "type": "integer", "minimum": 1 },
+    "education": {
+      "description": "Minimum education level required. Only used if a loaded module provides the 'education' citizen column; otherwise anyone can take the job.",
+      "enum": ["none", "primary", "secondary", "higher"],
+      "default": "none"
+    }
+  }
+}

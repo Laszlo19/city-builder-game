@@ -1,0 +1,8 @@
+{
+  "LanguageCode": "en",
+  "LanguageName": "English",
+  "Translations": {
+    "Education.Module.Name": "Education",
+    "Education.Module.Description": "Schools and universities. Adds an education level to every citizen."
+  }
+}

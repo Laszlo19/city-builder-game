@@ -1,0 +1,35 @@
+{
+  "$schema": "../../../schemas/building.schema.json",
+  "id": "Mountain.Lodge",
+  "nameKey": "Mountain.Lodge.Name",
+  "descriptionKey": "Mountain.Lodge.Description",
+  "tab": "Mountain.Tab",
+  "sortOrder": 10,
+  "tags": [
+    "mountain",
+    "housing"
+  ],
+  "footprint": {
+    "width": 2,
+    "depth": 2
+  },
+  "mesh": "meshes/lodge.glb",
+  "lods": [
+    "meshes/lodge_lod1.glb",
+    "meshes/lodge_lod2.glb"
+  ],
+  "icon": "ui/lodge.png",
+  "cost": {
+    "build": 6000,
+    "upkeep": 150
+  },
+  "behaviors": {
+    "Housing": {
+      "residents": 12,
+      "wealth": "high"
+    },
+    "Consumes": {
+      "power": 2
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "formatVersion": 1,
+  "id": "Crime",
+  "name": "Crime.Module.Name",
+  "description": "Crime.Module.Description",
+  "version": "0.1.0",
+  "author": "You",
+  "dependencies": { "Core": ">=0.1.0" },
+  "provides": {
+    "coverageTypes": ["safety"]
+  },
+  "logic": { "native": "CrimeSystem" }
+}

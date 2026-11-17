@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schemas/tabs.schema.json",
+  "tabs": [
+    { "id": "Mountain.Tab", "nameKey": "Mountain.Tab.Name", "icon": "ui/tab_mountain.png", "sortOrder": 60 }
+  ]
+}

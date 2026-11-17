@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "formatVersion": 1,
+  "id": "Roads",
+  "name": "Roads.Module.Name",
+  "description": "Roads.Module.Description",
+  "version": "0.1.0",
+  "author": "You",
+  "dependencies": { "Core": ">=0.1.0" },
+  "provides": {
+    "networkTypes": [ { "id": "road", "kind": "transport" } ],
+    "tools": [ { "id": "Roads.DrawTool", "nameKey": "Roads.DrawTool.Name", "icon": "ui/tool_road.png", "tab": "Roads.Tab" } ]
+  },
+  "logic": { "native": "RoadNetwork" }
+}

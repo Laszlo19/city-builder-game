@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../schemas/building.schema.json",
+  "id": "Police.Headquarters",
+  "nameKey": "Police.Headquarters.Name",
+  "descriptionKey": "Police.Headquarters.Description",
+  "tab": "Police.Tab",
+  "sortOrder": 20,
+  "tags": [
+    "police",
+    "safety",
+    "service",
+    "landmark"
+  ],
+  "assetCategory": "landmark",
+  "footprint": {
+    "width": 4,
+    "depth": 5
+  },
+  "mesh": "meshes/headquarters.glb",
+  "lods": [
+    "meshes/headquarters_lod1.glb",
+    "meshes/headquarters_lod2.glb",
+    "meshes/headquarters_lod3.glb"
+  ],
+  "icon": "ui/headquarters.png",
+  "cost": {
+    "build": 35000,
+    "upkeep": 1800
+  },
+  "behaviors": {
+    "Coverage": {
+      "provides": "safety",
+      "radius": 30,
+      "strength": 0.9
+    },
+    "Workplace": {
+      "jobs": 120,
+      "education": "secondary"
+    },
+    "Consumes": {
+      "power": 25
+    }
+  }
+}

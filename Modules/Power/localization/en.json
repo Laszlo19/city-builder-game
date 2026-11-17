@@ -1,0 +1,13 @@
+{
+  "LanguageCode": "en",
+  "LanguageName": "English",
+  "Translations": {
+    "Power.Module.Name": "Power",
+    "Power.Module.Description": "Electricity production and the power grid.",
+    "Power.LineTool.Name": "Power Lines",
+    "Power.CoalPlant.Name": "Coal Power Plant",
+    "Power.CoalPlant.Description": "Cheap, reliable power. Pollutes the area around it.",
+    "Power.Line.Name": "Power Line",
+    "Power.Line.Description": "Carries electricity across the map. Loses a little power over distance."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schemas/tabs.schema.json",
+  "tabs": [
+    { "id": "Police.Tab", "nameKey": "Police.Tab.Name", "icon": "ui/tab_police.png", "parent": "Core.Services", "sortOrder": 10 }
+  ]
+}

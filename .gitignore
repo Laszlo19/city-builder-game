@@ -1,0 +1,12 @@
+# SimCore build output
+SimCore/build/
+# Unreal generated folders (for when the Unreal project is added)
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+__pycache__/
+# Original handoff bundle (its contents are extracted into the repo)
+citybuilder-modules.zip
