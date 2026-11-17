@@ -557,6 +557,19 @@ def check_content(order: list[Module], reg: Registry, report: Report) -> int:
                                         f"'{block}' block")
                 if other in s:
                     report.error(where, f"network '{net}' is a {kind} network; remove the '{other}' block")
+                if kind == "transport" and "transport" in s:
+                    t = s["transport"]
+                    has_count, has_layout = "lanes" in t, "laneLayout" in t
+                    if has_count and has_layout:
+                        report.error(where, "transport has both 'lanes' and 'laneLayout'; use the aggregate "
+                                            "count OR the per-lane layout, not both")
+                    elif not has_count and not has_layout:
+                        report.error(where, "transport needs either 'lanes' (aggregate count) or 'laneLayout' "
+                                            "(per-lane layout)")
+                    if has_layout and not any(l["type"] in ("vehicle", "track", "bicycle")
+                                              for l in t["laneLayout"]):
+                        report.warn(where, "laneLayout has no travel lane (vehicle/track/bicycle); nothing can "
+                                           "path along this segment")
 
             check_asset(m, s["mesh"]["profile"], where, report)
             for lod in s["mesh"].get("lods", []):

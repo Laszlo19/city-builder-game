@@ -10,6 +10,8 @@
     "Roads.TwoLaneStreet.Description": "A basic local street. Cheap, slow, low capacity.",
     "Roads.Avenue.Name": "Avenue",
     "Roads.Avenue.Description": "A four-lane arterial for moving traffic between districts.",
+    "Roads.TransitAvenue.Name": "Transit Avenue",
+    "Roads.TransitAvenue.Description": "A wide avenue with dedicated bus lanes, bike lanes and sidewalks.",
     "Roads.Highway.Name": "Highway",
     "Roads.Highway.Description": "Six fast lanes for long-distance and through traffic. No direct building access."
   }

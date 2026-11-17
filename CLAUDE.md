@@ -204,8 +204,10 @@ Rules:
   Native code in downloaded mods is not allowed.
 - Assets: **glTF/GLB + PNG loaded at runtime** (no Unreal Editor needed to mod), converted to an optimized binary cache
   on first load. Modders plug textures into a fixed set of core master materials; no custom shaders.
-- Road/track/pipe segment schema (v1) exists: `schemas/segment.schema.json`, content in a module's `segments/`
-  folder (lanes, speed, capacity, cross-section mesh tiled along the curve; kind-checked against the network type).
+- Road/track/pipe segment schema exists: `schemas/segment.schema.json`, content in a module's `segments/`
+  folder (speed, capacity, cross-section mesh tiled along the curve; kind-checked against the network type).
+  Transport lanes come in two forms: an aggregate `lanes` count, or a per-lane `laneLayout` array (CS1-style:
+  per-lane type/position/direction/vehicle class, for bus/bike/tram/parking/sidewalk lanes).
   Not designed yet: intersection/junction pieces, runtime spline-meshing, per-module save sections, the Lua API.
 
 ## 6. Localization

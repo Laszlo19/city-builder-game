@@ -80,8 +80,15 @@ one file per type in `segments/`). A segment names the `network` it belongs to �
 
 | Network kind | Block | Fields |
 |---|---|---|
-| `transport` (road, rail) | `transport` | `lanes`, `speedLimit` (km/h, free-flow), `capacityPerLane` (veh/h), `oneWay`, `carries` |
+| `transport` (road, rail) | `transport` | `speedLimit` (km/h, free-flow), `capacityPerLane` (veh/h), plus the lanes in **one** of two forms (below) |
 | `distribution` (power line, pipe) | `distribution` | `capacity`, `lossPerCell` |
+
+A `transport` segment describes its lanes **one of two ways** (exactly one):
+- **Aggregate** — `lanes` (count) + `oneWay` + `carries`. Simple roads.
+- **Per-lane** — a `laneLayout` array, one entry per lane (`type` vehicle/track/bicycle/pedestrian/parking/stop,
+  `position` across the width, `direction`, optional `width`/`speedLimit`/`carries`/`verticalOffset`). This is the
+  CS1-style model for bus lanes, bike lanes, tram tracks, parking and sidewalks on one road
+  (see `Roads/segments/transit_avenue.json`). When present it is authoritative and the lane count is derived.
 
 Shared fields: `width` (cells of right-of-way), `level` (`ground`/`elevated`/`underground`), `cost` (**per cell
 of length**), `mesh.profile` (the cross-section tiled along the curve, `assetCategory: segment`), `placement`.

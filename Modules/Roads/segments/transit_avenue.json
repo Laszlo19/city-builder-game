@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../schemas/segment.schema.json",
+  "id": "Roads.TransitAvenue",
+  "nameKey": "Roads.TransitAvenue.Name",
+  "descriptionKey": "Roads.TransitAvenue.Description",
+  "network": "road",
+  "tab": "Roads.Tab",
+  "sortOrder": 25,
+  "tags": ["road", "avenue", "transit", "arterial"],
+  "width": 6,
+  "cost": { "build": 40, "upkeep": 5 },
+  "mesh": {
+    "profile": "meshes/transit_avenue.glb",
+    "lods": ["meshes/transit_avenue_lod1.glb"]
+  },
+  "icon": "ui/transit_avenue.png",
+  "transport": {
+    "speedLimit": 50,
+    "capacityPerLane": 1500,
+    "laneLayout": [
+      { "type": "pedestrian", "position": -2.8, "direction": "none" },
+      { "type": "bicycle",    "position": -2.2, "direction": "backward", "carries": ["bicycle"] },
+      { "type": "vehicle",    "position": -1.4, "direction": "backward", "carries": ["bus"] },
+      { "type": "vehicle",    "position": -0.6, "direction": "backward", "carries": ["car", "truck"] },
+      { "type": "vehicle",    "position":  0.6, "direction": "forward",  "carries": ["car", "truck"] },
+      { "type": "vehicle",    "position":  1.4, "direction": "forward",  "carries": ["bus"] },
+      { "type": "bicycle",    "position":  2.2, "direction": "forward",  "carries": ["bicycle"] },
+      { "type": "pedestrian", "position":  2.8, "direction": "none" }
+    ]
+  }
+}

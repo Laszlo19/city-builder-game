@@ -67,18 +67,43 @@
     },
     "icon": { "description": "PNG file, relative to the module root.", "type": "string", "pattern": "\\.png$" },
     "transport": {
-      "description": "Only for segments on a 'transport' network (roads, rail). Feeds the core travel-time service and the traffic model.",
+      "description": "Only for segments on a 'transport' network (roads, rail). Feeds the core travel-time service and the traffic model. Describe the lanes in one of two ways: the aggregate 'lanes' count (simple), or the per-lane 'laneLayout' array (detailed, for bus/bike/tram/parking/sidewalk lanes). Provide exactly one; 'speedLimit' is the segment-wide default either way.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["lanes", "speedLimit"],
+      "required": ["speedLimit"],
       "properties": {
-        "lanes": { "description": "Total number of travel lanes across the whole width.", "type": "integer", "minimum": 1, "maximum": 32 },
-        "oneWay": { "description": "If true, every lane runs in the draw direction.", "type": "boolean", "default": false },
-        "speedLimit": { "description": "Free-flow speed in km/h (used as the uncongested speed in the BPR curve).", "type": "number", "exclusiveMinimum": 0 },
+        "lanes": { "description": "Aggregate form: total number of travel lanes across the whole width. Use this OR 'laneLayout', not both.", "type": "integer", "minimum": 1, "maximum": 32 },
+        "oneWay": { "description": "Aggregate form only: if true, every lane runs in the draw direction.", "type": "boolean", "default": false },
+        "speedLimit": { "description": "Free-flow speed in km/h (used as the uncongested speed in the BPR curve). A lane in 'laneLayout' may override it.", "type": "number", "exclusiveMinimum": 0 },
         "capacityPerLane": { "description": "Vehicles per hour per lane at capacity (the BPR curve's reference flow).", "type": "integer", "exclusiveMinimum": 0, "default": 1800 },
         "carries": {
-          "description": "Vehicle classes allowed on this segment (e.g. 'car', 'truck', 'bus', 'tram', 'train'). Classes are defined by the modules that move vehicles; omit to allow the network's default.",
+          "description": "Default vehicle classes allowed on this segment's travel lanes (e.g. 'car', 'truck', 'bus', 'tram', 'train'). Classes are defined by the modules that move vehicles; omit to allow the network's default. A lane in 'laneLayout' may override it.",
           "type": "array", "items": { "type": "string" }, "uniqueItems": true
+        },
+        "laneLayout": {
+          "description": "Detailed form: the explicit cross-section, one entry per lane, ordered left-to-right across the width. When present it is the authoritative lane layout and the aggregate 'lanes' count is derived from it. Pathfinding and agents snap to these lanes; the renderer places them across the segment width.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "position"],
+            "properties": {
+              "type": {
+                "description": "Lane kind. 'vehicle' = cars/trucks/buses on a road; 'track' = rail (tram/train/metro); 'bicycle' = bike lane; 'pedestrian' = sidewalk; 'parking' = on-street parking; 'stop' = transit stop/boarding lane.",
+                "enum": ["vehicle", "track", "bicycle", "pedestrian", "parking", "stop"]
+              },
+              "position": { "description": "Offset from the segment centerline across the width, in grid cells (negative = left of the draw direction, positive = right). Fractional allowed.", "type": "number", "minimum": -32, "maximum": 32 },
+              "width": { "description": "Lane width in cells. Default: derived from the segment width and lane count.", "type": "number", "exclusiveMinimum": 0, "maximum": 64 },
+              "direction": { "description": "Travel direction relative to the draw direction. 'none' = non-directional (parking, sidewalk).", "enum": ["forward", "backward", "both", "none"], "default": "forward" },
+              "verticalOffset": { "description": "Height above the road surface in cells, for stacked lanes (e.g. an elevated track over a road). Default 0.", "type": "number", "default": 0 },
+              "speedLimit": { "description": "km/h; overrides the segment's transport.speedLimit for this lane.", "type": "number", "exclusiveMinimum": 0 },
+              "carries": {
+                "description": "Vehicle classes allowed on this lane (for vehicle/track/bicycle lanes), e.g. ['bus'] for a dedicated bus lane. Default: the segment's transport.carries.",
+                "type": "array", "items": { "type": "string" }, "uniqueItems": true
+              }
+            }
+          }
         }
       }
     },
