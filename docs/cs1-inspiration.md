@@ -217,3 +217,82 @@ cargo logistics depth, campus/academic, park areas/gates, cable car/ferry micro-
 5. **Generalized dispatch** proven worthwhile: resist per-vehicle bespoke systems.
 6. **Round-robin per-frame citizen budget** as the Unreal-side scheduling model (256/frame style), measured
    against our current "1/24 per sim-hour".
+
+---
+
+# Deep dive (session 2): traffic, transfers, zoning
+
+## 14. Pathfinding & traffic — and CS1's central flaw
+
+**Routing.** An A\* over the **lane graph** (`PathFind`), run on worker threads via a flagged request queue
+(Queued → Calculating → Ready/Failed). Each explored edge carries a `m_comparisonValue` (the A\* priority,
+≈ time normalized by the longest possible path) and a separate `m_duration` (real travel time). The step cost is
+roughly `segmentLength / laneSpeed`, filtered by vehicle type and lane type, with a **small per-lane random
+multiplier** so not every car picks the identical route (CS1's version of spreading load).
+
+**The flaw worth not copying.** `CalculateLaneSpeed` returns the lane's **static `m_speedLimit`** (plus a fixed
+penalty for "avoid" directions). It does **not** read live congestion. Segments *do* track traffic
+(`m_trafficBuffer` accumulates as cars pass, smoothed into `m_trafficDensity`), but that density only feeds the
+info-view colouring and spawn logic — **never the routing cost.** So congestion is purely *emergent* from cars
+physically queuing on lanes (they can't overtake), and **cars never reroute around a jam**. This is the root of
+CS1's gridlock and why the community's #1 mod is a traffic manager (TM:PE).
+
+**Takeaway — we already decided the fix.** CLAUDE.md §4 says routes are cached per zone-pair and *"road costs
+periodically updated from congestion so traffic spills to alternatives, rerouting only a slice of commuters per
+update."* That is exactly what CS1 lacks. SimCore's BPR curve makes travel time rise with volume/capacity and
+feeds it back into routing — keep this; it is our answer to the single most-criticised part of CS1. Borrow from
+CS1: the **tiny routing randomization** to avoid herd routes, and the **separate "comparison cost" vs "real
+duration"** so the schedule reads true travel time while A\* optimises a normalized cost.
+
+## 15. TransferManager — one matcher for *everything* (validates our logistics+dispatch core)
+
+CS1's hidden backbone. A single system matches **offers** against **requests**:
+
+- A **`TransferOffer`** = { an object (building/vehicle/citizen), a **Priority 0–7**, an **Amount**, a world
+  position, flags (Active/Exclude/Unlimited) }.
+- There are **124 `TransferReason` codes** in one enum. The *same* matcher handles, among others: Fire, Crime,
+  Sick, Dead, Garbage, Collapsed, Snow, RoadMaintenance (service dispatch); Oil, Ore, Logs, Grain, Coal, Lumber,
+  Goods, Food, Petrol (raw-material & goods logistics); Worker0–3, Student1–3 (labour supply by education);
+  Family/Single/Partner (citizens seeking **homes**); Shopping, Entertainment (citizens seeking **destinations**);
+  Bus, Tram, Metro, PassengerTrain/Ship/Plane, Taxi (transit demand); LeaveCity (emigration); and `*Move`
+  variants for facility-to-facility hauling.
+- **Matching** keeps, per reason, **8 priority buckets** of incoming and outgoing offers; it pairs them
+  preferring higher priority and **nearer distance**. A fire station (outgoing *Fire*) answers a burning building
+  (incoming *Fire*); a warehouse (outgoing *Goods*) answers a shop; an unemployed citizen (incoming *Worker2*)
+  is matched to an office with a vacancy (outgoing *Worker2*).
+
+**Takeaway.** This is overwhelming validation of our decision: *"one core logistics + one dispatch service — waste,
+mail, goods, hearses, fire trucks are the same problem."* CS1 generalises even further than we planned — it runs
+**job-matching, housing, shopping and transit demand through the same offer/request primitive.** Consider making
+our core matching that general: a building/citizen **emits an offer or a request of some type, with a priority and
+amount; the core matches by type + priority + travel time.** Our existing service registry (coverage, resources,
+travel time) is adjacent; an offer/request matcher is the cleaner unifying mechanism under it.
+**But keep the reason/type modular** — CS1's 124-value enum is the same rigidity as `ItemClass`; a mod can't add a
+transfer reason without patching. In our version the transfer *type* should be a module-provided resource/service,
+so Mail comes with the Communications module, Goods with Industry, etc., and the core matcher stays content-free.
+
+## 16. Zoning, growth & demand
+
+**Demand (the RCI bars).** `ZoneManager` holds three city-wide scalars — `m_residentialDemand`,
+`m_commercialDemand`, `m_workplaceDemand` (0–100, start at 50) — plus smoothed "actual" versions. These drive
+which empty zone cells spawn buildings. The inputs (unfilled jobs, vacant homes, unsold goods, education
+mismatch, taxes) are folded into those three numbers.
+
+**Growth & level-up.** Zoned buildings (`PrivateBuildingAI` → Residential/Commercial/Industrial/Office) have a
+**level 1–5** (`m_level`) and a packed `m_levelUpProgress`. A building levels up when local conditions are good:
+**land value**, resident/worker **happiness**, and **coverage** of services and (for commercial/office)
+**average education** of nearby residents. Higher level ⇒ more homes/jobs (`CalculateHomeCount` scales with
+level) and wealthier occupants; per-building consumption (power/water) and accumulation (sewage/garbage/mail/
+income — the `Citizen.BehaviourData` counters) scale too. Growth is gated by **district policies**
+(e.g. HighriseBan caps level 5). Each building feeds aggregated stats up to its **district**.
+
+**Land value** is itself one of the coverage-grid fields (§6) — so zoning, services and the data-map overlays are
+the same system: services raise land value, land value levels up buildings, which raise demand.
+
+**Takeaway.** The model to adopt: **three smoothed RCI demand scalars**, **building levels 1–5** driven by a
+**land-value field** + coverage + happiness, **district aggregation** of per-building data, growth gated by
+**policies**. It maps cleanly onto our Zoning + Economy + Districts modules and the `Housing`/`Workplace`
+behaviors (which should scale their counts with level). **One deliberate divergence:** CS1's demand is an opaque
+number players distrust — our pillar #4 (transparent economy, an inspector that explains cause and effect) means
+we must expose *why* demand is what it is (so-many unfilled jobs, so-many vacant homes, this tax, this education
+gap), not just show a bar.
