@@ -1,8 +1,13 @@
 // Minimal test runner (no framework dependency). Exit code 0 = all passed.
 #include <cstdio>
+#include <filesystem>
+#include <map>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "../bench/standin_modules.h"
+#include "simcore/modules.h"
 #include "simcore/simcore.h"
 
 static int failures = 0;
@@ -104,6 +109,193 @@ static void testLifeCycle() {
     CHECK(s.checkInvariants(&why), why.c_str());
 }
 
+// --------------------------------------------------------------------------------------------
+// Module loader tests (in-memory modules, so they are hermetic and fast)
+// --------------------------------------------------------------------------------------------
+using Files = std::map<std::string, std::string>;
+using ModPtr = std::shared_ptr<sim::ModuleSource>;
+
+static ModPtr mem(const std::string& label, Files f) {
+    return std::make_shared<sim::MemorySource>(label, std::move(f));
+}
+
+// Core with the five base behaviors and the required placeholder building.
+static ModPtr coreModule() {
+    return mem("Core", {
+        {"manifest.json",
+         R"({"formatVersion":1,"id":"Core","name":"Core.Name","version":"0.1.0","provides":{"behaviors":{)"
+         R"("Coverage":"c","Workplace":"w","Housing":"h","Consumes":"r","Produces":"r"}}})"},
+        {"buildings/placeholder.json", R"({"id":"Core.Placeholder.Building"})"},
+        {"localization/en.json", R"({"Translations":{}})"},
+    });
+}
+
+static bool anyText(const std::vector<std::string>& lines, const std::string& sub) {
+    for (const auto& l : lines)
+        if (l.find(sub) != std::string::npos) return true;
+    return false;
+}
+
+static bool hasBuilding(const sim::LoadedWorld& w, const std::string& id, bool placeholder) {
+    for (const auto& b : w.buildings)
+        if (b.id == id && b.placeholder == placeholder) return true;
+    return false;
+}
+
+static void testModLoadOrder() {
+    std::puts("modules load in dependency order and removals cascade");
+    Files crime = {{"manifest.json",
+                    R"({"formatVersion":1,"id":"Crime","version":"0.1.0","dependencies":{"Core":">=0.1.0"},)"
+                    R"("provides":{"coverageTypes":["safety"]}})"}};
+    Files police = {{"manifest.json",
+                     R"({"formatVersion":1,"id":"Police","version":"0.1.0",)"
+                     R"("dependencies":{"Core":">=0.1.0","Crime":">=0.1.0"}})"}};
+
+    auto all = [&] { return std::vector<ModPtr>{coreModule(), mem("Crime", crime), mem("Police", police)}; };
+
+    auto w = sim::loadModules(all());
+    CHECK(w.report.ok(), "clean set should have no errors");
+    CHECK(w.order.size() == 3, "all three modules load");
+    CHECK(w.order.size() == 3 && w.order[0].id() == "Core", "Core loads first");
+    CHECK(w.order.size() == 3 && w.order[1].id() == "Crime" && w.order[2].id() == "Police",
+          "Crime before Police (its dependent)");
+
+    // Remove Crime -> Police cascades off.
+    auto w2 = sim::loadModules(all(), {"Crime"});
+    CHECK(w2.order.size() == 1 && w2.order[0].id() == "Core", "only Core remains after disabling Crime");
+    CHECK(anyText(w2.notLoaded, "Police") && anyText(w2.notLoaded, "Crime"), "both marked not loaded");
+    CHECK(anyText(w2.report.warnings, "Police"), "a warning explains Police went with Crime");
+}
+
+static void testModCoreMissing() {
+    std::puts("without Core, nothing loads");
+    Files crime = {{"manifest.json",
+                    R"({"formatVersion":1,"id":"Crime","version":"0.1.0","dependencies":{"Core":">=0.1.0"}})"}};
+    auto w = sim::loadModules({mem("Crime", crime)});
+    CHECK(!w.report.ok(), "missing Core is an error");
+    CHECK(w.order.empty(), "nothing loads without Core");
+    CHECK(anyText(w.report.errors, "Core"), "the error names Core");
+}
+
+static void testModDuplicateProvider() {
+    std::puts("two modules providing the same resource is an error");
+    auto mk = [](const char* id) {
+        return mem(id, {{"manifest.json", std::string(R"({"formatVersion":1,"id":")") + id +
+                                              R"(","version":"0.1.0","dependencies":{"Core":">=0.1.0"},)" +
+                                              R"("provides":{"resources":["power"]}})"}});
+    };
+    auto w = sim::loadModules({coreModule(), mk("Alpha"), mk("Beta")});
+    CHECK(!w.report.ok(), "duplicate resource provider should error");
+    CHECK(anyText(w.report.errors, "power"), "the error names the resource");
+}
+
+static void testModRequiresSkip() {
+    std::puts("content needing a missing module is skipped and kept as a placeholder");
+    Files m = {
+        {"manifest.json",
+         R"({"formatVersion":1,"id":"M","version":"0.1.0","dependencies":{"Core":">=0.1.0"},)"
+         R"("optionalDependencies":{"Extra":">=0.1.0"}})"},
+        {"buildings/thing.json", R"({"id":"M.Thing","requires":["Extra"]})"},
+    };
+    auto w = sim::loadModules({coreModule(), mem("M", m)});
+    CHECK(w.report.ok(), "a cleanly skipped building is a note, not an error");
+    CHECK(hasBuilding(w, "M.Thing", true), "M.Thing is kept as a placeholder");
+    CHECK(w.registry.buildingIds.count("M.Thing") == 0, "a placeholder does not claim the id as loaded");
+    CHECK(anyText(w.report.notes, "M.Thing"), "a note explains the skip");
+}
+
+static void testModRequiresUndeclared() {
+    std::puts("requiring a module the manifest never declares is an error");
+    Files m = {
+        {"manifest.json", R"({"formatVersion":1,"id":"M","version":"0.1.0","dependencies":{"Core":">=0.1.0"}})"},
+        {"buildings/thing.json", R"({"id":"M.Thing","requires":["Extra"]})"},
+    };
+    auto w = sim::loadModules({coreModule(), mem("M", m)});
+    CHECK(!w.report.ok(), "undeclared requires should error");
+    CHECK(anyText(w.report.errors, "dependencies"), "the error points at the manifest declaration");
+}
+
+static void testModNamespaceAndDup() {
+    std::puts("building ids must be namespaced and unique");
+    Files m = {
+        {"manifest.json", R"({"formatVersion":1,"id":"M","version":"0.1.0","dependencies":{"Core":">=0.1.0"}})"},
+        {"buildings/bad.json", R"({"id":"X.Wrong"})"},
+        {"buildings/one.json", R"({"id":"M.Dup"})"},
+        {"buildings/two.json", R"({"id":"M.Dup"})"},
+    };
+    auto w = sim::loadModules({coreModule(), mem("M", m)});
+    CHECK(anyText(w.report.errors, "must start with 'M.'"), "namespace violation is caught");
+    CHECK(anyText(w.report.errors, "already used"), "duplicate id is caught");
+}
+
+static void testModSegments() {
+    std::puts("segment network-kind rules and lane forms are enforced");
+    Files net = {{"manifest.json",
+                  R"({"formatVersion":1,"id":"Net","version":"0.1.0","dependencies":{"Core":">=0.1.0"},)"
+                  R"("provides":{"resources":["power"],"networkTypes":[)"
+                  R"({"id":"road","kind":"transport"},{"id":"wire","kind":"distribution","resource":"power"}]}})"},
+                 // transport network but a distribution block
+                 {"segments/bad.json", R"({"id":"Net.Bad","network":"road","distribution":{"capacity":1}})"},
+                 // both lane forms at once
+                 {"segments/both.json",
+                  R"({"id":"Net.Both","network":"road","transport":{"lanes":2,"laneLayout":)"
+                  R"([{"type":"vehicle","position":0}]}})"},
+                 // layout with no travel lane
+                 {"segments/notravel.json",
+                  R"({"id":"Net.NoTravel","network":"road","transport":{"laneLayout":)"
+                  R"([{"type":"pedestrian","position":0}]}})"}};
+    auto w = sim::loadModules({coreModule(), mem("Net", net)});
+    CHECK(anyText(w.report.errors, "needs a 'transport' block"), "wrong block kind is caught");
+    CHECK(anyText(w.report.errors, "remove the 'distribution' block"), "stray block is caught");
+    CHECK(anyText(w.report.errors, "both 'lanes' and 'laneLayout'"), "both lane forms is caught");
+    CHECK(anyText(w.report.warnings, "no travel lane"), "a layout nothing can drive on warns");
+}
+
+static void testModGracefulDegradation() {
+    std::puts("unknown resources/coverage degrade to notes/warnings, the building still loads");
+    Files m = {
+        {"manifest.json", R"({"formatVersion":1,"id":"M","version":"0.1.0","dependencies":{"Core":">=0.1.0"}})"},
+        {"buildings/plant.json",
+         R"({"id":"M.Plant","behaviors":{"Consumes":{"water":5},"Coverage":{"provides":"safety"}}})"},
+    };
+    auto w = sim::loadModules({coreModule(), mem("M", m)});
+    CHECK(w.report.ok(), "degradation produces no errors");
+    CHECK(w.registry.buildingIds.count("M.Plant") == 1, "the building still loads");
+    CHECK(anyText(w.report.notes, "water"), "the unknown resource is noted as ignored");
+    CHECK(anyText(w.report.warnings, "safety"), "the unprovided coverage type warns");
+}
+
+static void testModCoreOnly() {
+    std::puts("core-only boot test disables every other module");
+    Files crime = {{"manifest.json",
+                    R"({"formatVersion":1,"id":"Crime","version":"0.1.0","dependencies":{"Core":">=0.1.0"}})"}};
+    auto w = sim::loadModules({coreModule(), mem("Crime", crime)}, {}, /*coreOnly=*/true);
+    CHECK(w.order.size() == 1 && w.order[0].id() == "Core", "only Core loads in core-only mode");
+}
+
+static void testModRealDir() {
+    std::puts("the real Modules/ folder loads the way the validator expects");
+    namespace fs = std::filesystem;
+    const char* candidates[] = {"Modules", "../Modules", "../../Modules", "../../../Modules"};
+    std::string dir;
+    for (const char* c : candidates) {
+        if (fs::is_directory(fs::path(c) / "Core")) { dir = c; break; }
+    }
+    if (dir.empty()) {
+        std::puts("  (skipped: Modules/ not found from the test's working directory)");
+        return;
+    }
+    auto w = sim::loadModulesFromDir(dir);
+    for (const auto& e : w.report.errors) std::printf("  %s\n", e.c_str());
+    CHECK(w.report.errors.empty(), "the shipped modules load without errors");
+    CHECK(!w.order.empty() && w.order[0].id() == "Core", "Core loads first");
+    CHECK(!w.buildings.empty(), "buildings are loaded");
+    CHECK(!w.segments.empty(), "segments are loaded");
+    std::printf("  load order: %s\n", w.loadOrderString().c_str());
+    std::printf("  %zu buildings, %zu segments loaded\n", w.registry.buildingIds.size(),
+                w.registry.segmentIds.size());
+}
+
 int main() {
     testInvariants();
     testDeterminism();
@@ -111,6 +303,16 @@ int main() {
     testSchedule();
     testQuery();
     testLifeCycle();
+    testModLoadOrder();
+    testModCoreMissing();
+    testModDuplicateProvider();
+    testModRequiresSkip();
+    testModRequiresUndeclared();
+    testModNamespaceAndDup();
+    testModSegments();
+    testModGracefulDegradation();
+    testModCoreOnly();
+    testModRealDir();
     std::printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");
     return failures ? 1 : 0;
 }

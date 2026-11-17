@@ -12,6 +12,8 @@ find_package(Threads REQUIRED)
 add_library(simcore STATIC
   src/simulation.cpp
   src/traffic.cpp
+  src/json.cpp
+  src/modules.cpp
 )
 target_include_directories(simcore PUBLIC include)
 target_link_libraries(simcore PUBLIC Threads::Threads)
