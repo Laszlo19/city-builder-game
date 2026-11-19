@@ -137,7 +137,7 @@ If it doesn't, something in the core secretly depends on a module. Never break t
 
 The simulation is cheap (see SimCore results); **rendering is the bigger risk**, as Cities: Skylines 2 showed
 (over-detailed citizens, too little simplification at distance). Rendering cost depends on what the camera sees,
-not on population.
+not on population. See `docs/assets-and-memory.md` for the asset-compatibility, install-size and streaming/RAM plan.
 
 - **Hardware targets** (developer's own PCs; GPUs still to be filled in):
   - *Minimum spec:* Intel i5-8400 (6 cores), 16 GB RAM, GPU: TBD. Target 30+ fps at 1080p on low/medium.
@@ -308,6 +308,7 @@ visuals, basic UI) and the game stays runnable after every step. Never write lar
      milliseconds per simulated hour. Then try 10M to find the ceiling.
 3. **Unreal bridge, ugly on purpose:** a subsystem ticking SimCore, a flat plane map, city-builder camera, grey boxes
    for buildings, dots for citizens. Then the **rendering stress test** (section 4a) on both PCs.
+   Detailed phased build order in `docs/unreal-prototype-plan.md`.
 4. **Vertical slices, in order:** Roads (commutes on the network) → Zoning/housing growth → Power and Water →
    **save/load** (early, before many systems exist) → Economy and Districts → logistics + Industry/Waste (first users
    of the logistics service) → dispatch + services (Fire, Police, Health, Deathcare, Education) → Day/Night, Weather →
