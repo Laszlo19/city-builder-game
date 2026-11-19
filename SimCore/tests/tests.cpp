@@ -1,4 +1,5 @@
 // Minimal test runner (no framework dependency). Exit code 0 = all passed.
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -376,12 +377,40 @@ static void testSaveLoadRejectsGarbage() {
     CHECK(!b.load(junk), "wrong magic rejected");
 }
 
+static void sortedIds(std::vector<uint32_t>& v) { std::sort(v.begin(), v.end()); }
+
+static void testNearIndex() {
+    std::puts("spatial index returns exactly what the full-scan near query does");
+    auto s = make(40000, 21, 2, true);
+    runDays(s, 2);
+    const uint16_t minute = 8 * 60 + 30;
+    sim::NearIndex idx;
+    idx.build(s, minute, 256.f);
+
+    const float m = s.mapSizeM();
+    struct Q { float x, y, r; };
+    Q points[] = {{m / 2, m / 2, 300.f},   {m / 4, m / 3, 600.f}, {m * 0.7f, m * 0.25f, 150.f},
+                  {0.f, 0.f, 400.f},        {m, m, 1000.f},        {m / 2, m / 2, 50.f}};
+    for (auto q : points) {
+        std::vector<uint32_t> a, b;
+        size_t na = s.queryNear(q.x, q.y, q.r, minute, &a);
+        size_t nb = idx.query(s, q.x, q.y, q.r, &b);
+        CHECK(na == nb && a.size() == b.size(), "index and full scan agree on count");
+        sortedIds(a);
+        sortedIds(b);
+        CHECK(a == b, "index and full scan return the exact same citizens");
+    }
+    // Huge radius: everyone.
+    CHECK(idx.query(s, 0, 0, 1e7f, nullptr) == s.citizens().size(), "huge radius finds everyone");
+}
+
 int main() {
     testInvariants();
     testDeterminism();
     testCoreOnly();
     testSchedule();
     testQuery();
+    testNearIndex();
     testLifeCycle();
     testSaveLoadRoundTrip();
     testSaveLoadContinuation();

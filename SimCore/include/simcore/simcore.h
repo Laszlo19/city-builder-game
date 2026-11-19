@@ -213,4 +213,29 @@ private:
     double lastTrafficMs_ = 0;
 };
 
+// --------------------------------------------------------------------------------------------
+// Near-camera spatial index
+// --------------------------------------------------------------------------------------------
+// A rebuildable uniform grid that buckets every citizen by its position at a chosen minute, so a
+// small-radius "who is near P?" query touches only nearby citizens instead of scanning all of them.
+// Exact for the minute it was built at; rebuild at the background "who is near" rate (CLAUDE.md) as
+// positions drift. The caller (the renderer) owns it, so the base simulation's memory is unaffected.
+class NearIndex {
+public:
+    // Bucket all citizens by positionAt(minute). cellM = grid cell size in metres.
+    void build(const Simulation& sim, uint16_t minute, float cellM = 256.f);
+    // Citizens within r metres of (x, y) at the index's minute. Exact; appends ids to *out if given.
+    size_t query(const Simulation& sim, float x, float y, float r, std::vector<uint32_t>* out) const;
+    uint16_t minute() const { return minute_; }
+    int side() const { return side_; }
+    size_t bytes() const;
+
+private:
+    float cellM_ = 256.f;
+    int side_ = 0;
+    uint16_t minute_ = 0;
+    std::vector<uint32_t> cellStart_;  // CSR offsets into items_, size side_*side_ + 1
+    std::vector<uint32_t> items_;      // citizen ids grouped by cell
+};
+
 }  // namespace sim

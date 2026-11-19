@@ -90,16 +90,41 @@ int main(int argc, char** argv) {
     trafficAvg /= std::max<size_t>(1, trafficMs.size());
 
     // "Who needs a full agent?" query around the city centre at 08:30 (rush hour).
+    const uint16_t qMinute = 8 * 60 + 30;
+    const float qr = 300.f;
     std::vector<uint32_t> ids;
     auto q0 = Clock::now();
-    size_t near = s.queryNear(s.mapSizeM() / 2, s.mapSizeM() / 2, 300.f, 8 * 60 + 30, &ids);
+    size_t near = s.queryNear(s.mapSizeM() / 2, s.mapSizeM() / 2, qr, qMinute, &ids);
     double qms = ms(q0, Clock::now());
+
+    // Same query via the spatial index: build once (the renderer rebuilds at a low background rate),
+    // then query cheaply each frame. Report build cost, parity, and the amortized per-query cost.
+    sim::NearIndex nidx;
+    auto bi0 = Clock::now();
+    nidx.build(s, qMinute, 256.f);
+    double buildMs = ms(bi0, Clock::now());
+    std::vector<uint32_t> ids2;
+    auto qi0 = Clock::now();
+    size_t nearIdx = nidx.query(s, s.mapSizeM() / 2, s.mapSizeM() / 2, qr, &ids2);
+    double qIdxMs = ms(qi0, Clock::now());
+    const int K = 256;
+    size_t sink = 0;
+    auto qk0 = Clock::now();
+    for (int i = 0; i < K; ++i) {
+        float fx = float(sim::unit(sim::hash(0xA1, i))) * s.mapSizeM();
+        float fy = float(sim::unit(sim::hash(0xA2, i))) * s.mapSizeM();
+        sink += nidx.query(s, fx, fy, qr, nullptr);
+    }
+    double qIdxAvg = ms(qk0, Clock::now()) / K;
+    (void)sink;
 
     std::printf("\nRESULTS\n");
     std::printf("  simulated hour (decisions for 1/24 of citizens): avg %.2f ms, median %.2f ms, worst %.2f ms\n",
                 avg, hourMs[hourMs.size() / 2], worstHour);
     std::printf("  nightly traffic update (all trips -> congestion -> new routes): avg %.0f ms\n", trafficAvg);
-    std::printf("  near-camera query (300 m radius, 08:30): %.2f ms, %zu citizens to spawn as agents\n", qms, near);
+    std::printf("  near-camera query, full scan (300 m, 08:30): %.2f ms, %zu citizens to spawn as agents\n", qms, near);
+    std::printf("  near-camera query, indexed: build %.2f ms, query %.3f ms (%s), avg over %d points %.3f ms/query, index %.1f MB\n",
+                buildMs, qIdxMs, nearIdx == near ? "matches full scan" : "MISMATCH!", K, qIdxAvg, mb(nidx.bytes()));
     std::printf("  state hash: %016llx\n", (unsigned long long)s.stateHash());
     double perSec = (avg * 23 + trafficAvg) / 24.0;  // ms of CPU per simulated hour, traffic included
     std::printf("\nAt 1 simulated hour per real second (fast speed), the simulation needs ~%.1f ms of CPU per real\n"
