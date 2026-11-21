@@ -79,8 +79,9 @@ the road network doesn't grow with the population. In the game, players build ro
 
 - The daily decision pass runs on one thread (it changes shared occupancy). Next: "decide in parallel,
   apply in one pass", or partition by district.
-- The near-camera query scans everyone. Next: spatial index (citizens at home/work found through their
-  buildings; only commuters scanned).
+- The near-camera query has a spatial index (`NearIndex`): a uniform grid that buckets citizens by their
+  position at a chosen minute, so a small-radius query touches only nearby cells. Exact for the build
+  minute; the caller rebuilds it at the background "who is near" rate. Full scan stays as the reference.
 - Commuting positions interpolate in a straight line between buildings. Real routes come with the
   Roads module and full agents use anchors (see CLAUDE.md).
 - The hour's decision work should be spread over the frames of that hour inside the game (e.g. 1M at

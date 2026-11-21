@@ -15,6 +15,7 @@ add_library(simcore STATIC
   src/json.cpp
   src/modules.cpp
   src/save.cpp
+  src/spatial.cpp
 )
 target_include_directories(simcore PUBLIC include)
 target_link_libraries(simcore PUBLIC Threads::Threads)
