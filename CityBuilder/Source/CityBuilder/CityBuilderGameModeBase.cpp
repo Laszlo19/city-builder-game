@@ -2,7 +2,7 @@
 
 #include "CityBuilderGameModeBase.h"
 
-#include "CityCameraPawn.h"
+#include "CityFlyPawn.h"
 #include "Engine/DirectionalLight.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/StaticMeshActor.h"
@@ -12,7 +12,10 @@
 
 ACityBuilderGameModeBase::ACityBuilderGameModeBase()
 {
-	DefaultPawnClass = ACityCameraPawn::StaticClass();
+	// Free-fly spectator (ADefaultPawn: WASD + mouse-look) plus mouse-wheel zoom, best for exploring
+	// the city during the prototype. A dedicated city-builder camera (ACityCameraPawn exists as a
+	// start, but needs to clearly beat free-fly before it becomes the default) is parked for later.
+	DefaultPawnClass = ACityFlyPawn::StaticClass();
 }
 
 void ACityBuilderGameModeBase::BeginPlay()
