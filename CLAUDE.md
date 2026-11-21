@@ -224,15 +224,22 @@ Rules:
 
 ```
 CLAUDE.md, README.md
-<Game>.uproject, Source/, Content/, Config/   Unreal project (repo root)
+CityBuilder/                                  Unreal project (nested, self-contained)
+  CityBuilder.uproject
+  Source/CityBuilder/                         game module: camera, UI, gameplay
   Source/SimCoreBridge/                       thin Unreal module that compiles/wraps SimCore
-SimCore/                                      plain C++ library, CMake
+  Content/  Config/
+SimCore/                                      plain C++ library, CMake (no Unreal)
   include/  src/  tests/  bench/
 Modules/                                      game modules (data format above)
 schemas/                                      JSON Schemas for module files
 tools/validate.py                             module validator
 docs/                                         design notes
 ```
+
+The Unreal project lives in `CityBuilder/`, not at the repo root, keeping the engine-agnostic
+`SimCore/` library and the `Modules/` content clearly separate from the engine project. `SimCoreBridge`
+reaches SimCore by relative path (`../../../SimCore`).
 
 Terminology: in this project **"module" means a game content module** in `Modules/`. Unreal's C++ build units are
 called **"Unreal modules"** to avoid confusion.
