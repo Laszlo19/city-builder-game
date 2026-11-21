@@ -5,9 +5,10 @@
 #include "Widgets/DeclarativeSyntaxSupport.h"
 
 class UCitySimSubsystem;
+enum class ESimSpeed : uint8;   // defined in CitySimSubsystem.h
 
-// Minimal in-game HUD: a top-left panel with the live simulation stats and Pause / 1x / Fast speed
-// buttons. Code-only Slate (no UMG assets). Reads stats from and drives the city sim subsystem.
+// Cities-Skylines-style bottom bar: a full-width black bar with live stats on the left, speed
+// controls on the right, and the centre reserved for the build menu later. Code-only Slate.
 class SCityHud : public SCompoundWidget
 {
 public:
@@ -21,7 +22,5 @@ private:
 	TWeakObjectPtr<UCitySimSubsystem> Sim;
 
 	FText GetStatsText() const;
-	FReply OnPause();
-	FReply OnNormal();
-	FReply OnFast();
+	TSharedRef<SWidget> MakeSpeedButton(const FString& Label, ESimSpeed ForSpeed);
 };
