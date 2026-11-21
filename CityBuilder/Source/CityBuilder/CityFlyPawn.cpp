@@ -1,5 +1,7 @@
 #include "CityFlyPawn.h"
 
+#include "CitySimSubsystem.h"
+#include "Engine/World.h"
 #include "InputCoreTypes.h"
 
 void ACityFlyPawn::SetupPlayerInputComponent(UInputComponent* InInputComponent)
@@ -9,7 +11,25 @@ void ACityFlyPawn::SetupPlayerInputComponent(UInputComponent* InInputComponent)
 	{
 		InInputComponent->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &ACityFlyPawn::ScrollIn);
 		InInputComponent->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &ACityFlyPawn::ScrollOut);
+		InInputComponent->BindKey(EKeys::One, IE_Pressed, this, &ACityFlyPawn::SpeedPaused);
+		InInputComponent->BindKey(EKeys::Two, IE_Pressed, this, &ACityFlyPawn::SpeedNormal);
+		InInputComponent->BindKey(EKeys::Three, IE_Pressed, this, &ACityFlyPawn::SpeedFast);
 	}
+}
+
+void ACityFlyPawn::SpeedPaused()
+{
+	if (UWorld* W = GetWorld()) { if (UCitySimSubsystem* S = W->GetSubsystem<UCitySimSubsystem>()) { S->SetSpeed(ESimSpeed::Paused); } }
+}
+
+void ACityFlyPawn::SpeedNormal()
+{
+	if (UWorld* W = GetWorld()) { if (UCitySimSubsystem* S = W->GetSubsystem<UCitySimSubsystem>()) { S->SetSpeed(ESimSpeed::Normal); } }
+}
+
+void ACityFlyPawn::SpeedFast()
+{
+	if (UWorld* W = GetWorld()) { if (UCitySimSubsystem* S = W->GetSubsystem<UCitySimSubsystem>()) { S->SetSpeed(ESimSpeed::Fast); } }
 }
 
 void ACityFlyPawn::ScrollIn()  { Dolly(+1.f); }

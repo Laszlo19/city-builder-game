@@ -18,4 +18,9 @@ protected:
 	void ScrollIn();
 	void ScrollOut();
 	void Dolly(float Sign);
+
+	// Keyboard speed control (usable without a mouse cursor, which free-fly captures for look).
+	void SpeedPaused();
+	void SpeedNormal();
+	void SpeedFast();
 };
