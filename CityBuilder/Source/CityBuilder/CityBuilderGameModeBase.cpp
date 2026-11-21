@@ -3,6 +3,8 @@
 #include "CityBuilderGameModeBase.h"
 
 #include "CityFlyPawn.h"
+#include "CityRenderer.h"
+#include "CityWorldScale.h"
 #include "Engine/DirectionalLight.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/StaticMeshActor.h"
@@ -39,16 +41,14 @@ void ACityBuilderGameModeBase::BeginPlay()
 		Sun->SetActorRotation(FRotator(-48.f, -40.f, 0.f));
 	}
 
-	// 20 km grid floor centred on the map (SimCore default map = 20 km; 1 m = 100 uu).
-	const float MapMeters = 20000.f;
-	const float MetersToUU = 100.f;
-	const float HalfUU = 0.5f * MapMeters * MetersToUU;   // 1,000,000 uu
-
+	// 20 km grid floor centred on the world origin (the map centre), collisionless so the camera
+	// can get right down to it.
 	if (AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>())
 	{
 		if (UStaticMeshComponent* MeshComp = Ground->GetStaticMeshComponent())
 		{
 			MeshComp->SetMobility(EComponentMobility::Movable);
+			MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
 			{
 				MeshComp->SetStaticMesh(Plane);
@@ -58,9 +58,12 @@ void ACityBuilderGameModeBase::BeginPlay()
 				MeshComp->SetMaterial(0, Grid);
 			}
 			// Engine plane mesh is 100x100 uu; scale it to span the whole map.
-			const float Scale = (MapMeters * MetersToUU) / 100.f;   // 20000
+			const float Scale = (CityWorld::MapMeters * CityWorld::MetersToUU) / 100.f;   // 20000
 			Ground->SetActorScale3D(FVector(Scale, Scale, 1.f));
-			Ground->SetActorLocation(FVector(HalfUU, HalfUU, 0.f));
+			Ground->SetActorLocation(FVector::ZeroVector);
 		}
 	}
+
+	// The render bridge: draws SimCore's buildings (and later citizens) once the sim is ready.
+	World->SpawnActor<ACityRenderer>();
 }

@@ -4,14 +4,19 @@
 #include "GameFramework/DefaultPawn.h"
 #include "CityFlyPawn.generated.h"
 
-// Unreal's default free-fly spectator (WASD + mouse-look + wheel... nothing, by default) plus a
-// mouse-wheel dolly so the scroll wheel zooms the view in and out. Everything else is ADefaultPawn.
+// Unreal's default free-fly spectator (WASD + mouse-look) tuned for a 20 km city: fast movement,
+// mouse-wheel dolly zoom, no collision (so you can drop right down to the ground like in Cities:
+// Skylines), and a sensible starting vantage over the map centre. Also binds 1/2/3 to sim speed.
 UCLASS()
 class CITYBUILDER_API ACityFlyPawn : public ADefaultPawn
 {
 	GENERATED_BODY()
 
 public:
+	ACityFlyPawn();
+
+	virtual void BeginPlay() override;
+	virtual void PossessedBy(AController* NewController) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* InInputComponent) override;
 
 protected:
@@ -19,7 +24,6 @@ protected:
 	void ScrollOut();
 	void Dolly(float Sign);
 
-	// Keyboard speed control (usable without a mouse cursor, which free-fly captures for look).
 	void SpeedPaused();
 	void SpeedNormal();
 	void SpeedFast();
