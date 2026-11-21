@@ -101,6 +101,8 @@ with unlimited money.
   — tab + tags — of mountain-style buildings: its own unique ones plus mountain versions of other modules' buildings;
   not a terrain rule),
   Space (spaceport/launch site as a late-game megaproject), Day/Night, Weather, Politics, Capital/Events
+- **Late game:** Regions (see 8e), Military (see 8e; depends on Regions or AI cities)
+- **Map generators** (see 8f): procedural map generators are modules too
 
 **The zero-module test:** the game must boot with only Core into an empty map with a working camera and editor.
 If it doesn't, something in the core secretly depends on a module. Never break this.
@@ -122,7 +124,8 @@ If it doesn't, something in the core secretly depends on a module. Never break t
   spills to alternatives, rerouting only a slice of commuters per update to avoid oscillation.
 - **Utilities:** propagation over the generic network system; no pipe physics.
 - **Determinism:** given the same save and inputs, the simulation should produce the same results (seeded RNG owned
-  by SimCore). This makes bugs reproducible.
+  by SimCore). This makes bugs reproducible, and keeps shared challenges and lockstep co-op possible (section 8d).
+  Never introduce unordered iteration, thread-count-dependent results or unseeded randomness in SimCore.
 - **Agent spawning near points of interest: anchors + retained list.** When a citizen spawns as a full agent, it gets
   an *anchor* from the timetable simulation (where its schedule says it should be), projected onto the pedestrian/road
   graph if travelling or into its actual building if at home/work. Agents navigate to anchors (local navmesh for short
@@ -298,6 +301,77 @@ the list without asking either.
 Plan for **~150 GB free** on a fast SSD for the Unreal phase; ~20-50 GB is enough until then.
 Everything marked "regenerable" can be deleted any time to reclaim space; it gets rebuilt when needed.
 
+## 8c. Keeping downloads small
+
+**Engine install (developer PC):** Epic Launcher → Options: Windows target only, no "Editor symbols for
+debugging" (tens of GB), no starter content/templates/feature packs; keep Engine Source. Mac/Linux builds of the
+game come later (Linux: Epic cross-compile toolchain, a few GB; Mac: needs a Mac).
+
+**Game package:**
+- Disable every Unreal plugin we don't use (in the `.uproject`), e.g. VR/OpenXR, mobile/AR, online services we
+  haven't chosen, MetaHuman, Groom/hair, Chaos Vehicles, Unreal's Water plugin (we write our own). Disabled plugins
+  are not packaged and the editor starts faster. **Ask before enabling any plugin**, saying what it adds and roughly
+  how much size.
+- Shipping configuration; cook only the maps in use; no starter/test content; no debug files in player builds.
+- Compressed pak files (Oodle).
+- Textures dominate game size: asset budgets (section 4a) are the main size control.
+- Optional content ships as separate modules (folder/zip loaded at runtime), not in the base download.
+
+## 8d. Online features
+
+**Principle: offline-first. No feature may ever require being online to play** (the SimCity 2013 lesson:
+always-online killed it). Online features are optional extras that fail gracefully, live behind the storefront
+abstraction (section 2), and are each a module or a thin core service where possible. Opt-in for anything that
+sends data. No own servers until there's a real reason (cost, maintenance, privacy); prefer free store services.
+
+Candidates, roughly by value/cost (none are scheduled yet; all come after the core game works):
+1. **Mod sharing**: Steam Workshop first; mod.io if cross-store is needed. Modules are already folders/zips with
+   manifests, so publishing = upload the zip. Dependencies from the manifest drive auto-download.
+2. **Cloud saves and achievements** via the store (Steam Cloud/achievements are free). Saves must stay portable files.
+3. **Shared challenges**: the simulation is deterministic, so a weekly challenge is just a seed + rules + goal;
+   scores can go on store leaderboards. Players' results are comparable because everyone runs the same city.
+4. **City sharing**: upload a save or postcard (screenshot + stats) to Workshop for others to download and visit.
+5. **Asynchronous regions/trade** (later, optional): neighbouring cities exchange goods, workers and tourists
+   through periodic small data exchanges, never real-time. Works offline with AI neighbours as the fallback.
+6. **Co-op multiplayer** (much later, big): **deterministic lockstep**: players only send their commands
+   ("build road here at tick N"), every PC runs the same simulation. Feasible because SimCore is deterministic;
+   needs fixed-point or carefully controlled floating point across machines, desync detection via state hashes
+   (already exist), and a relay (Steam networking is free). Keep determinism tests passing so this stays possible.
+7. **Opt-in crash reports and anonymous performance stats** (helps tune budgets on real hardware).
+
+## 8e. Regions and military (late game)
+
+**Regions** (SimCity 2013-style, done better): a region map holds several city plots. Each city runs its own
+SimCore; cities exchange data **periodically**, never in real time:
+- trade (goods, raw materials, power, water), people (cross-city commuters, tourists, students), help (money,
+  lending service vehicles in disasters), joint region megaprojects (e.g. Spaceport)
+- **cross-city commuters stay real**: the same identified person with a schedule appears in the other city as a
+  visitor-type entity, never an anonymous number
+- a neighbour's last known state keeps running in simplified form, so nobody depends on others being online;
+  offline, AI-run cities or the player's own other cities fill the slots
+- order: single-player regions (player owns all cities) first, online regions later (needs a small backend to store
+  exchange data; cost/privacy decision at that time)
+- **hook now:** SimCore exposes a city-exchange interface: a city's exports/imports and cross-border people as
+  periodic, serializable exchange records. Start with no neighbours (empty exchange).
+
+**Military** (late-game module, after Regions): bases/defences are buildings with behaviors, defence is a coverage
+type, units reuse vehicle dispatch. Attacks never permanently wreck a player's work (temporary, repairable damage, or
+win resources/points). Attacks target a saved snapshot of the defender's city (defender needn't be online); results
+are verified by deterministic replay (anti-cheat). AI cities offline. Open decision: tone (stylized "club wars" vs
+realistic), which affects art, age rating and the Politics module tie-in.
+
+## 8f. Maps: hand-made and procedural
+
+- **One map format** for both: height, water, terrain tags (coast, mountain, rock), underground resource deposits
+  (for Mining/Oil). A generated map can be edited in the map editor afterwards.
+- **Seeded generation** like Minecraft: same seed + settings + generator version → same map; seeds are shareable.
+  Settings: mountains, water, resources, size.
+- Technique: layered noise for terrain, erosion simulation, rivers following flow downhill, coastlines, deposits.
+- **Generators are modules** (core provides the map framework and a generator interface), so modders can add
+  islands, deserts, archipelagos…
+- **Saves store the generated map data, not only the seed**, so improving a generator never changes existing saves.
+- Maps are bounded (large, but with edges); region maps can be generated too.
+
 ## 9. Roadmap
 
 Build in **thin vertical slices**: each feature goes through every layer (SimCore service, module data, Unreal
@@ -375,5 +449,9 @@ visuals, basic UI) and the game stays runnable after every step. Never write lar
 | Tourists | real visitor entities | consistent with "no fake population" |
 | Platforms | Windows, macOS, Linux; no consoles | solo dev; certification, devkits, controller UI |
 | Version control | git + LFS on GitHub (free tier) | backups, safe AI-driven changes |
+| Regions | periodic async exchange, real cross-city commuters, AI fallback | SimCity 2013 regions without its flaws |
+| Military | late module; temporary damage; snapshot attacks | fun without destroying others' work |
+| Maps | one format; seeded procedural generators as modules; saves store map data | hand-made + Minecraft-style seeds |
+| Online | offline-first, all online features optional | SimCity 2013 always-online backlash |
 | Hardware targets | min i5-8400/16 GB, rec i9-10850K/32 GB (GPUs TBD) | the developer's own two PCs |
 | Asset budgets | per-category limits, checked by the validator | rendering, not simulation, is the main risk |
