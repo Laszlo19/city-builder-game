@@ -44,7 +44,7 @@ void ACityCameraPawn::SetupPlayerInputComponent(UInputComponent* InInputComponen
 	}
 	InInputComponent->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &ACityCameraPawn::ZoomIn);
 	InInputComponent->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &ACityCameraPawn::ZoomOut);
-	InInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ACityCameraPawn::SelectUnderCursor);
+	InInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ACityCameraPawn::OnLeftPressed);
 	InInputComponent->BindKey(EKeys::One, IE_Pressed, this, &ACityCameraPawn::SpeedPaused);
 	InInputComponent->BindKey(EKeys::Two, IE_Pressed, this, &ACityCameraPawn::SpeedNormal);
 	InInputComponent->BindKey(EKeys::Three, IE_Pressed, this, &ACityCameraPawn::SpeedFast);
@@ -115,18 +115,32 @@ void ACityCameraPawn::Tick(float DeltaSeconds)
 	// Smooth zoom.
 	CurrentArm = FMath::FInterpTo(CurrentArm, TargetArm, DeltaSeconds, 12.f);
 	SpringArm->TargetArmLength = CurrentArm;
+
+	// Drag-paint zones while the left button is held (only if a paint started on the map).
+	if (bPainting)
+	{
+		if (PC->IsInputKeyDown(EKeys::LeftMouseButton))
+		{
+			FVector2D Sim;
+			if (UCitySimSubsystem* S = GetWorld() ? GetWorld()->GetSubsystem<UCitySimSubsystem>() : nullptr)
+			{
+				if (GroundHitSim(Sim)) { S->PaintZoneAt(Sim.X, Sim.Y); }
+			}
+		}
+		else
+		{
+			bPainting = false;
+		}
+	}
 }
 
-void ACityCameraPawn::SelectUnderCursor()
+bool ACityCameraPawn::GroundHitSim(FVector2D& OutSim) const
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
-	UWorld* W = GetWorld();
-	UCitySimSubsystem* S = W ? W->GetSubsystem<UCitySimSubsystem>() : nullptr;
-	if (!PC || !S)
+	if (!PC)
 	{
-		return;
+		return false;
 	}
-	// Pick the building under the cursor: project to the ground plane (z = 0).
 	FVector Origin, Dir;
 	if (PC->DeprojectMousePositionToWorld(Origin, Dir) && FMath::Abs(Dir.Z) > KINDA_SMALL_NUMBER)
 	{
@@ -134,9 +148,30 @@ void ACityCameraPawn::SelectUnderCursor()
 		if (T > 0.f)
 		{
 			const FVector Hit = Origin + Dir * T;
-			const FVector2D SimXY = CityWorld::ToSimMeters(Hit.X, Hit.Y);
-			S->SelectBuildingAt(SimXY.X, SimXY.Y);
+			OutSim = CityWorld::ToSimMeters(Hit.X, Hit.Y);
+			return true;
 		}
+	}
+	return false;
+}
+
+void ACityCameraPawn::OnLeftPressed()
+{
+	UWorld* W = GetWorld();
+	UCitySimSubsystem* S = W ? W->GetSubsystem<UCitySimSubsystem>() : nullptr;
+	FVector2D Sim;
+	if (!S || !GroundHitSim(Sim))
+	{
+		return;
+	}
+	if (S->GetTool() == ETool::Select)
+	{
+		S->SelectBuildingAt(Sim.X, Sim.Y);
+	}
+	else
+	{
+		S->PaintZoneAt(Sim.X, Sim.Y);
+		bPainting = true;   // keep painting while dragging (see Tick)
 	}
 }
 

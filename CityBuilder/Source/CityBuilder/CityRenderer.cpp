@@ -62,6 +62,16 @@ ACityRenderer::ACityRenderer()
 	Citizens = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Citizens"));
 	Citizens->SetupAttachment(Root);
 	SetupInstances(Citizens);
+
+	ZonesR = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("ZonesR"));
+	ZonesR->SetupAttachment(Root);
+	SetupInstances(ZonesR);
+	ZonesC = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("ZonesC"));
+	ZonesC->SetupAttachment(Root);
+	SetupInstances(ZonesC);
+	ZonesI = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("ZonesI"));
+	ZonesI->SetupAttachment(Root);
+	SetupInstances(ZonesI);
 }
 
 void ACityRenderer::Tick(float DeltaSeconds)
@@ -94,6 +104,11 @@ void ACityRenderer::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (Sub->ConsumeZonesDirty())
+	{
+		RebuildZones(Sub);
+	}
+
 	RefreshTimer += DeltaSeconds;
 	if (RefreshTimer >= RefreshInterval)
 	{
@@ -112,6 +127,43 @@ void ACityRenderer::ClearCity()
 	BuildingsRes->ClearInstances();
 	BuildingsWork->ClearInstances();
 	Citizens->ClearInstances();
+	ZonesR->ClearInstances();
+	ZonesC->ClearInstances();
+	ZonesI->ClearInstances();
+}
+
+void ACityRenderer::RebuildZones(UCitySimSubsystem* Sub)
+{
+	ZonesR->ClearInstances();
+	ZonesC->ClearInstances();
+	ZonesI->ClearInstances();
+	if (!Sub)
+	{
+		return;
+	}
+
+	const int32 Side = UCitySimSubsystem::ZoneSide;
+	const float CellM = UCitySimSubsystem::ZoneCellMeters();
+	TArray<FTransform> R, C, I;
+	for (int32 cy = 0; cy < Side; ++cy)
+	{
+		for (int32 cx = 0; cx < Side; ++cx)
+		{
+			const uint8 Z = Sub->ZoneAt(cx, cy);
+			if (Z == 0)
+			{
+				continue;
+			}
+			const FVector2D P = CityWorld::ToWorldXY((cx + 0.5f) * CellM, (cy + 0.5f) * CellM);
+			FTransform T;
+			T.SetScale3D(FVector(CellM, CellM, 1.f));    // engine plane is 1 m -> scale = cell size in metres
+			T.SetLocation(FVector(P.X, P.Y, 12.f));      // just above the ground
+			(Z == 1 ? R : (Z == 2 ? C : I)).Add(T);
+		}
+	}
+	if (R.Num() > 0) { ZonesR->AddInstances(R, false); }
+	if (C.Num() > 0) { ZonesC->AddInstances(C, false); }
+	if (I.Num() > 0) { ZonesI->AddInstances(I, false); }
 }
 
 FVector2D ACityRenderer::CameraSimCenter() const
@@ -240,6 +292,17 @@ void ACityRenderer::BuildCity(UCitySimSubsystem* Sub)
 	}
 	TintComponent(Citizens, FLinearColor(1.f, 0.45f, 0.05f), this);
 	Citizens->SetCullDistances(/*Start=*/160000, /*End=*/230000);
+
+	// Zone overlay tiles: flat planes tinted to match the HUD zone buttons.
+	if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
+	{
+		ZonesR->SetStaticMesh(Plane);
+		ZonesC->SetStaticMesh(Plane);
+		ZonesI->SetStaticMesh(Plane);
+	}
+	TintComponent(ZonesR, FLinearColor(0.22f, 0.6f, 0.28f), this);
+	TintComponent(ZonesC, FLinearColor(0.22f, 0.4f, 0.78f), this);
+	TintComponent(ZonesI, FLinearColor(0.78f, 0.68f, 0.15f), this);
 
 	UE_LOG(LogTemp, Display, TEXT("CityRenderer: %d residential + %d workplace boxes"), ResXf.Num(), WorkXf.Num());
 }

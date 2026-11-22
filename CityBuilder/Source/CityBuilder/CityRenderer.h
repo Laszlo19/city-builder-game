@@ -26,6 +26,9 @@ protected:
 	UPROPERTY(VisibleAnywhere) UHierarchicalInstancedStaticMeshComponent* BuildingsRes = nullptr;
 	UPROPERTY(VisibleAnywhere) UHierarchicalInstancedStaticMeshComponent* BuildingsWork = nullptr;
 	UPROPERTY(VisibleAnywhere) UInstancedStaticMeshComponent* Citizens = nullptr;
+	UPROPERTY(VisibleAnywhere) UInstancedStaticMeshComponent* ZonesR = nullptr;
+	UPROPERTY(VisibleAnywhere) UInstancedStaticMeshComponent* ZonesC = nullptr;
+	UPROPERTY(VisibleAnywhere) UInstancedStaticMeshComponent* ZonesI = nullptr;
 
 	bool bBuilt = false;
 	float RefreshTimer = 0.f;
@@ -36,6 +39,7 @@ protected:
 
 	void BuildCity(UCitySimSubsystem* Sub);
 	void ClearCity();
+	void RebuildZones(UCitySimSubsystem* Sub);
 	void RefreshCitizens(UCitySimSubsystem* Sub);
 	void UpdateCitizenPositions(UCitySimSubsystem* Sub);
 	void FillNearTransforms(FSimBridge* Sim, TArray<FTransform>& Out) const;

@@ -31,7 +31,8 @@ protected:
 	// Input handlers.
 	void ZoomIn();
 	void ZoomOut();
-	void SelectUnderCursor();
+	void OnLeftPressed();
+	bool GroundHitSim(FVector2D& OutSim) const;   // cursor -> ground plane -> SimCore metres
 	void SpeedPaused();
 	void SpeedNormal();
 	void SpeedFast();
@@ -52,5 +53,6 @@ protected:
 
 	FVector2D LastMouse = FVector2D::ZeroVector;
 	bool bRotating = false;
+	bool bPainting = false;
 	bool bInputReady = false;
 };

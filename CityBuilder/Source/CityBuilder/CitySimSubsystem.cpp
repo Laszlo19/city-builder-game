@@ -114,7 +114,45 @@ void UCitySimSubsystem::EnterInGame()
 {
 	Speed = ESimSpeed::Normal;
 	SelectedBuilding = -1;
+	CurrentTool = ETool::Select;
+	ZoneGrid.Reset();
+	bZonesDirty = true;
 	State = EAppState::InGame;
+}
+
+void UCitySimSubsystem::PaintZoneAt(float XMeters, float YMeters)
+{
+	if (State != EAppState::InGame || CurrentTool == ETool::Select)
+	{
+		return;
+	}
+	if (ZoneGrid.Num() != ZoneSide * ZoneSide)
+	{
+		ZoneGrid.SetNumZeroed(ZoneSide * ZoneSide);
+	}
+	const float Cell = ZoneCellMeters();
+	const int32 CellX = FMath::FloorToInt(XMeters / Cell);
+	const int32 CellY = FMath::FloorToInt(YMeters / Cell);
+	if (CellX < 0 || CellY < 0 || CellX >= ZoneSide || CellY >= ZoneSide)
+	{
+		return;
+	}
+	const uint8 Value = static_cast<uint8>(CurrentTool);
+	const int32 Index = CellY * ZoneSide + CellX;
+	if (ZoneGrid[Index] != Value)
+	{
+		ZoneGrid[Index] = Value;
+		bZonesDirty = true;
+	}
+}
+
+uint8 UCitySimSubsystem::ZoneAt(int32 CellX, int32 CellY) const
+{
+	if (ZoneGrid.Num() != ZoneSide * ZoneSide || CellX < 0 || CellY < 0 || CellX >= ZoneSide || CellY >= ZoneSide)
+	{
+		return 0;
+	}
+	return ZoneGrid[CellY * ZoneSide + CellX];
 }
 
 void UCitySimSubsystem::SelectBuildingAt(float XMeters, float YMeters)
@@ -224,6 +262,9 @@ void UCitySimSubsystem::ReturnToMenu()
 	Bridge.Reset();
 	Speed = ESimSpeed::Normal;
 	SelectedBuilding = -1;
+	CurrentTool = ETool::Select;
+	ZoneGrid.Reset();
+	bZonesDirty = true;
 	State = EAppState::Menu;
 }
 
