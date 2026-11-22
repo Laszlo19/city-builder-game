@@ -7,11 +7,13 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 namespace
 {
-	constexpr float DotSizeM = 6.f;    // citizen marker size
-	constexpr float DotZUU = 200.f;    // 2 m above the ground
+	constexpr float DotSizeM = 14.f;   // citizen marker size (visible from altitude)
+	constexpr float DotZUU = 700.f;    // sphere radius above the ground so it sits on it
 }
 
 ACityRenderer::ACityRenderer()
@@ -48,6 +50,12 @@ void ACityRenderer::Tick(float DeltaSeconds)
 	{
 		BuildScene(Sub);
 		bBuilt = true;
+		return;
+	}
+
+	// Positions don't change while paused, so don't re-upload the dot buffer.
+	if (Sub->GetSpeed() == ESimSpeed::Paused)
+	{
 		return;
 	}
 
@@ -107,8 +115,8 @@ void ACityRenderer::BuildScene(UCitySimSubsystem* Sub)
 	{
 		const FSimBridge::FBuildingView B = Sim->GetBuilding(static_cast<size_t>(i));
 		const FVector2D P = CityWorld::ToWorldXY(B.X, B.Y);
-		const float WidthM = 12.f;
-		const float HeightM = FMath::Clamp(10.f + FMath::Min<float>(static_cast<float>(B.Capacity), 200.f) * 0.4f, 10.f, 100.f);
+		const float WidthM = 18.f;   // chunkier footprint (was thin-slab)
+		const float HeightM = FMath::Clamp(8.f + FMath::Min<float>(static_cast<float>(B.Capacity), 200.f) * 0.18f, 8.f, 44.f);
 
 		FTransform T;
 		T.SetScale3D(FVector(WidthM, WidthM, HeightM));
@@ -124,6 +132,15 @@ void ACityRenderer::BuildScene(UCitySimSubsystem* Sub)
 	if (UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
 	{
 		Citizens->SetStaticMesh(Sphere);
+	}
+	// Bright orange so the citizen dots stand out against the grey buildings and ground.
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+	{
+		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
+		{
+			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.45f, 0.05f));
+			Citizens->SetMaterial(0, MID);
+		}
 	}
 
 	NumDots = static_cast<int32>(FMath::Min<int64>(static_cast<int64>(Sim->CitizenCount()), MaxDots));

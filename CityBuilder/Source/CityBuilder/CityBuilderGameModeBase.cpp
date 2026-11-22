@@ -10,7 +10,9 @@
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 ACityBuilderGameModeBase::ACityBuilderGameModeBase()
 {
@@ -30,15 +32,21 @@ void ACityBuilderGameModeBase::BeginPlay()
 		return;
 	}
 
-	// Sun.
-	if (ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>())
+	// Sun, but only if the level doesn't already have a directional light (a lit template level
+	// does, and a second one triggers the "multiple directional lights competing" warning).
+	bool bHasSun = false;
+	for (TActorIterator<ADirectionalLight> It(World); It; ++It) { bHasSun = true; break; }
+	if (!bHasSun)
 	{
-		if (UDirectionalLightComponent* LightComp = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
+		if (ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>())
 		{
-			LightComp->SetMobility(EComponentMobility::Movable);
-			LightComp->SetIntensity(6.f);
+			if (UDirectionalLightComponent* LightComp = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
+			{
+				LightComp->SetMobility(EComponentMobility::Movable);
+				LightComp->SetIntensity(6.f);
+			}
+			Sun->SetActorRotation(FRotator(-48.f, -40.f, 0.f));
 		}
-		Sun->SetActorRotation(FRotator(-48.f, -40.f, 0.f));
 	}
 
 	// 20 km grid floor centred on the world origin (the map centre), collisionless so the camera
@@ -53,9 +61,19 @@ void ACityBuilderGameModeBase::BeginPlay()
 			{
 				MeshComp->SetStaticMesh(Plane);
 			}
-			if (UMaterialInterface* Grid = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/WorldGridMaterial.WorldGridMaterial")))
+			// Cheap solid ground (muted green) instead of the tiled grid/virtual-texture material,
+			// which shimmers and is costly across a 20 km plane.
+			if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
 			{
-				MeshComp->SetMaterial(0, Grid);
+				if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, Ground))
+				{
+					MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.16f, 0.24f, 0.14f));
+					MeshComp->SetMaterial(0, MID);
+				}
+				else
+				{
+					MeshComp->SetMaterial(0, Base);
+				}
 			}
 			// Engine plane mesh is 100x100 uu; scale it to span the whole map.
 			const float Scale = (CityWorld::MapMeters * CityWorld::MetersToUU) / 100.f;   // 20000
