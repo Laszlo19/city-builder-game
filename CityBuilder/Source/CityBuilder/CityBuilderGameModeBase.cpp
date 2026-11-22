@@ -22,14 +22,20 @@ namespace
 	// framerate on mid-range GPUs (and are well above our min-spec target). Turn them down at startup.
 	void ApplyLiteRenderingProfile()
 	{
+		// SetByConsole priority so these override the project/scalability settings (SetByGameSetting
+		// is too low and gets ignored).
 		auto SetI = [](const TCHAR* Name, int32 Value)
 		{
 			if (IConsoleVariable* CV = IConsoleManager::Get().FindConsoleVariable(Name))
 			{
-				CV->Set(Value, ECVF_SetByGameSetting);
+				CV->Set(Value, ECVF_SetByConsole);
 			}
 		};
-		SetI(TEXT("r.DynamicGlobalIlluminationMethod"), 0);   // no Lumen GI (biggest cost)
+		// Lumen rebuilds its lighting scene for every movable instance each frame; with tens of
+		// thousands of building/citizen instances that is the dominant cost. Turn it off.
+		SetI(TEXT("r.DynamicGlobalIlluminationMethod"), 0);   // no Lumen GI
+		SetI(TEXT("r.Lumen.DiffuseIndirect.Allow"), 0);
+		SetI(TEXT("r.Lumen.Reflections.Allow"), 0);
 		SetI(TEXT("r.ReflectionMethod"), 2);                  // screen-space reflections, not Lumen
 		SetI(TEXT("r.Lumen.HardwareRayTracing"), 0);
 		SetI(TEXT("r.VolumetricCloud"), 0);                   // volumetric clouds are expensive

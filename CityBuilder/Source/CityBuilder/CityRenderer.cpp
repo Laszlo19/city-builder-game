@@ -129,9 +129,11 @@ void ACityRenderer::BuildScene(UCitySimSubsystem* Sub)
 	}
 
 	// --- Citizens (capped subset of moving dots) ---
-	if (UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
+	// A cube, not a sphere: a sphere is hundreds of triangles each, and with tens of thousands of
+	// them that is a lot of geometry for a dot that is a few pixels on screen.
+	if (UStaticMesh* DotMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 	{
-		Citizens->SetStaticMesh(Sphere);
+		Citizens->SetStaticMesh(DotMesh);
 	}
 	// Bright orange so the citizen dots stand out against the grey buildings and ground.
 	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
