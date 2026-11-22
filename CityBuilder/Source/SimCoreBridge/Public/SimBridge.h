@@ -47,6 +47,13 @@ public:
 	// minute of day. Out-of-range ids are written as (0,0).
 	void FillPositions(uint32_t First, uint32_t Count, float* OutXY) const;
 
+	// Near-camera LOD: pick the citizens within RadiusMeters of a point (in SimCore metres) at the
+	// current minute, up to MaxCount, and remember them. Call at a low background rate as the camera
+	// moves; then read NearCount() and FillNearPositions() each frame (cheap) to draw just those.
+	void RefreshNear(float CenterXMeters, float CenterYMeters, float RadiusMeters, size_t MaxCount);
+	size_t NearCount() const;
+	void FillNearPositions(float* OutXY) const;   // length 2*NearCount(), at the current minute
+
 private:
 	std::unique_ptr<struct FSimBridgeImpl> Impl;
 };
