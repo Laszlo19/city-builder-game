@@ -2,13 +2,20 @@
 
 #include "SimBridge.h"
 #include "SCityHud.h"
+#include "SCityMenu.h"
+#include "Async/Async.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/Paths.h"
+
+#include <string>
 
 bool UCitySimSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
-	// Only in real game worlds (PIE / standalone), never editor preview or inactive worlds.
 	if (const UWorld* World = Cast<UWorld>(Outer))
 	{
 		return World->IsGameWorld();
@@ -19,16 +26,17 @@ bool UCitySimSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void UCitySimSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	Bridge = MakeUnique<FSimBridge>();
 }
 
 void UCitySimSubsystem::Deinitialize()
 {
-	if (Hud.IsValid() && GEngine && GEngine->GameViewport)
+	if (GEngine && GEngine->GameViewport)
 	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
+		if (Hud.IsValid())  { GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef()); }
+		if (Menu.IsValid()) { GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef()); }
 	}
 	Hud.Reset();
+	Menu.Reset();
 	Bridge.Reset();
 	Super::Deinitialize();
 }
@@ -43,42 +51,197 @@ double UCitySimSubsystem::SpeedToMinutesPerSecond() const
 	switch (Speed)
 	{
 	case ESimSpeed::Paused: return 0.0;
-	case ESimSpeed::Fast:   return 360.0;   // 6 sim-hours / real-second
+	case ESimSpeed::Fast:   return 360.0;
 	case ESimSpeed::Normal:
-	default:                return 60.0;    // 1 sim-hour / real-second
+	default:                return 60.0;
 	}
+}
+
+FString UCitySimSubsystem::SavePath() const
+{
+	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Cities"), TEXT("city.simcity"));
+}
+
+bool UCitySimSubsystem::HasSave() const
+{
+	return IFileManager::Get().FileExists(*SavePath());
+}
+
+void UCitySimSubsystem::EnsureWidgets()
+{
+	if (!GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	if (!Hud.IsValid())
+	{
+		TSharedRef<SCityHud> W = SNew(SCityHud).Sim(this);
+		GEngine->GameViewport->AddViewportWidgetContent(W, 10);
+		Hud = W;
+	}
+	if (!Menu.IsValid())
+	{
+		TSharedRef<SCityMenu> M = SNew(SCityMenu).Sim(this);
+		GEngine->GameViewport->AddViewportWidgetContent(M, 20);
+		Menu = M;
+	}
+}
+
+void UCitySimSubsystem::ApplyInputMode()
+{
+	UWorld* W = GetWorld();
+	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	if (!PC)
+	{
+		return;
+	}
+	if (State == EAppState::InGame)
+	{
+		PC->bShowMouseCursor = false;
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+	else
+	{
+		PC->bShowMouseCursor = true;
+		PC->SetInputMode(FInputModeGameAndUI());
+	}
+}
+
+void UCitySimSubsystem::EnterInGame()
+{
+	Speed = ESimSpeed::Normal;
+	State = EAppState::InGame;
+}
+
+void UCitySimSubsystem::NewCity()
+{
+	if (State != EAppState::Menu)
+	{
+		return;
+	}
+	State = EAppState::Loading;
+
+	TWeakObjectPtr<UCitySimSubsystem> WeakThis(this);
+	const int32 Count = NumCitizens;
+	Async(EAsyncExecution::Thread, [WeakThis, Count]()
+	{
+		FSimBridge* Raw = new FSimBridge();
+		Raw->Generate(static_cast<uint32_t>(Count));
+		AsyncTask(ENamedThreads::GameThread, [WeakThis, Raw]()
+		{
+			if (UCitySimSubsystem* S = WeakThis.Get())
+			{
+				S->Bridge = TUniquePtr<FSimBridge>(Raw);
+				S->EnterInGame();
+			}
+			else
+			{
+				delete Raw;
+			}
+		});
+	});
+}
+
+void UCitySimSubsystem::LoadCity()
+{
+	if (State != EAppState::Menu || !HasSave())
+	{
+		return;
+	}
+	State = EAppState::Loading;
+
+	const std::string Path(TCHAR_TO_UTF8(*SavePath()));
+	TWeakObjectPtr<UCitySimSubsystem> WeakThis(this);
+	Async(EAsyncExecution::Thread, [WeakThis, Path]()
+	{
+		FSimBridge* Raw = new FSimBridge();
+		const bool bOk = Raw->LoadFromFile(Path);
+		AsyncTask(ENamedThreads::GameThread, [WeakThis, Raw, bOk]()
+		{
+			if (UCitySimSubsystem* S = WeakThis.Get())
+			{
+				if (bOk)
+				{
+					S->Bridge = TUniquePtr<FSimBridge>(Raw);
+					S->EnterInGame();
+				}
+				else
+				{
+					delete Raw;
+					S->State = EAppState::Menu;
+					UE_LOG(LogTemp, Warning, TEXT("CitySim: load failed"));
+				}
+			}
+			else
+			{
+				delete Raw;
+			}
+		});
+	});
+}
+
+void UCitySimSubsystem::SaveCity()
+{
+	if (!IsReady() || !Bridge)
+	{
+		return;
+	}
+	const FString Path = SavePath();
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), /*Tree=*/true);
+	const bool bOk = Bridge->SaveToFile(std::string(TCHAR_TO_UTF8(*Path)));
+	UE_LOG(LogTemp, Display, TEXT("CitySim: save %s -> %s"), bOk ? TEXT("ok") : TEXT("FAILED"), *Path);
+}
+
+void UCitySimSubsystem::QuitGame()
+{
+	if (UWorld* W = GetWorld())
+	{
+		UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false);
+	}
+}
+
+void UCitySimSubsystem::ReturnToMenu()
+{
+	if (State != EAppState::InGame)
+	{
+		return;
+	}
+	// Drop the city; the renderer clears itself when the sim is no longer ready.
+	Bridge.Reset();
+	Speed = ESimSpeed::Normal;
+	State = EAppState::Menu;
 }
 
 void UCitySimSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (!Bridge)
+
+	EnsureWidgets();
+
+	// Toggle menu vs HUD by state.
+	if (Menu.IsValid())
 	{
-		return;
+		Menu->SetVisibility(State == EAppState::InGame ? EVisibility::Collapsed : EVisibility::Visible);
+	}
+	if (Hud.IsValid())
+	{
+		Hud->SetVisibility(State == EAppState::InGame ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed);
 	}
 
-	// Generate on the first tick (not during world init) so startup stays responsive.
-	if (!bGenerated)
+	// Cursor / input mode follows the state.
+	if (State != LastAppliedState)
 	{
-		const double Start = FPlatformTime::Seconds();
-		Bridge->Generate(static_cast<uint32_t>(NumCitizens));
-		bGenerated = true;
-		UE_LOG(LogTemp, Display, TEXT("CitySim: generated %lld citizens, %lld buildings in %.2f s"),
-			Population(), BuildingCount(), FPlatformTime::Seconds() - Start);
+		ApplyInputMode();
+		LastAppliedState = State;
+	}
+
+	if (State != EAppState::InGame || !Bridge)
+	{
 		return;
 	}
 
 	SmoothedFps = FMath::FInterpTo(SmoothedFps, DeltaTime > 0.f ? 1.f / DeltaTime : 0.f, DeltaTime, 4.f);
 
-	// Clamp the step so a hitch can't make the sim leap hundreds of hours.
 	const double AdvanceMin = FMath::Min(DeltaTime, 0.1f) * SpeedToMinutesPerSecond();
 	Bridge->AdvanceMinutes(AdvanceMin);
-
-	// Create the HUD once the game viewport exists.
-	if (!Hud.IsValid() && GEngine && GEngine->GameViewport)
-	{
-		TSharedRef<SCityHud> Widget = SNew(SCityHud).Sim(this);
-		GEngine->GameViewport->AddViewportWidgetContent(Widget, 10);
-		Hud = Widget;
-	}
 }

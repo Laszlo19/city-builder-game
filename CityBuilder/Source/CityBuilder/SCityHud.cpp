@@ -96,7 +96,7 @@ FText SCityHud::GetStatsText() const
 		S->GetSpeed() == ESimSpeed::Fast   ? TEXT("Fast")   : TEXT("1x");
 
 	const FString Str = FString::Printf(
-		TEXT("Pop %s     Day %u   %02d:%02d     Avg commute %.1f min\nBuildings %s     %.0f fps     speed [%s]   (keys 1/2/3)"),
+		TEXT("Pop %s     Day %u   %02d:%02d     Avg commute %.1f min\nBuildings %s     %.0f fps     speed [%s]   (1/2/3 speed, F5 save, M menu)"),
 		*FText::AsNumber(S->Population()).ToString(),
 		S->Day(), M / 60, M % 60,
 		S->AvgCommuteMin(),

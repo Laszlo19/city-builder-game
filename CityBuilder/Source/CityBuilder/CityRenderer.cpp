@@ -15,27 +15,53 @@
 
 namespace
 {
-	constexpr float DotSizeM = 8.f;    // citizen marker size
-	constexpr float DotZUU = 400.f;    // half the marker height above the ground
+	constexpr float DotSizeM = 8.f;
+	constexpr float DotZUU = 400.f;
+
+	UStaticMesh* LoadCube()
+	{
+		return LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	}
+
+	// A dynamic instance of the basic shape material tinted to Color (if it has a "Color" param).
+	void TintComponent(UMeshComponent* Comp, const FLinearColor& Color, UObject* Outer)
+	{
+		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+		{
+			if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, Outer))
+			{
+				MID->SetVectorParameterValue(TEXT("Color"), Color);
+				Comp->SetMaterial(0, MID);
+			}
+		}
+	}
+
+	void SetupInstances(UInstancedStaticMeshComponent* Comp)
+	{
+		Comp->SetMobility(EComponentMobility::Movable);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetCastShadow(false);
+	}
 }
 
 ACityRenderer::ACityRenderer()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
-	// Buildings: static -> hierarchical ISM (good for lots of never-moving instances).
-	Buildings = CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(TEXT("Buildings"));
-	SetRootComponent(Buildings);
-	Buildings->SetMobility(EComponentMobility::Movable);
-	Buildings->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Buildings->SetCastShadow(false);
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
 
-	// Citizens: the near set is rebuilt/moved frequently -> plain ISM.
+	BuildingsRes = CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(TEXT("BuildingsRes"));
+	BuildingsRes->SetupAttachment(Root);
+	SetupInstances(BuildingsRes);
+
+	BuildingsWork = CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(TEXT("BuildingsWork"));
+	BuildingsWork->SetupAttachment(Root);
+	SetupInstances(BuildingsWork);
+
 	Citizens = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Citizens"));
-	Citizens->SetupAttachment(Buildings);
-	Citizens->SetMobility(EComponentMobility::Movable);
-	Citizens->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Citizens->SetCastShadow(false);
+	Citizens->SetupAttachment(Root);
+	SetupInstances(Citizens);
 }
 
 void ACityRenderer::Tick(float DeltaSeconds)
@@ -44,20 +70,30 @@ void ACityRenderer::Tick(float DeltaSeconds)
 
 	UWorld* W = GetWorld();
 	UCitySimSubsystem* Sub = W ? W->GetSubsystem<UCitySimSubsystem>() : nullptr;
-	if (!Sub || !Sub->IsReady())
+	if (!Sub)
 	{
+		return;
+	}
+
+	if (!Sub->IsReady())
+	{
+		// City went away (back to menu): drop everything so a new city starts clean.
+		if (bBuilt)
+		{
+			ClearCity();
+			bBuilt = false;
+		}
 		return;
 	}
 
 	if (!bBuilt)
 	{
-		BuildBuildings(Sub);
+		BuildCity(Sub);
 		RefreshCitizens(Sub);
 		bBuilt = true;
 		return;
 	}
 
-	// Re-pick the near set as the camera moves (at a low rate); this works even while paused.
 	RefreshTimer += DeltaSeconds;
 	if (RefreshTimer >= RefreshInterval)
 	{
@@ -65,11 +101,17 @@ void ACityRenderer::Tick(float DeltaSeconds)
 		RefreshCitizens(Sub);
 	}
 
-	// Move the current near set each frame (positions are static while paused).
 	if (Sub->GetSpeed() != ESimSpeed::Paused)
 	{
 		UpdateCitizenPositions(Sub);
 	}
+}
+
+void ACityRenderer::ClearCity()
+{
+	BuildingsRes->ClearInstances();
+	BuildingsWork->ClearInstances();
+	Citizens->ClearInstances();
 }
 
 FVector2D ACityRenderer::CameraSimCenter() const
@@ -152,7 +194,7 @@ void ACityRenderer::UpdateCitizenPositions(UCitySimSubsystem* Sub)
 	}
 }
 
-void ACityRenderer::BuildBuildings(UCitySimSubsystem* Sub)
+void ACityRenderer::BuildCity(UCitySimSubsystem* Sub)
 {
 	FSimBridge* Sim = Sub ? Sub->GetSim() : nullptr;
 	if (!Sim)
@@ -160,15 +202,20 @@ void ACityRenderer::BuildBuildings(UCitySimSubsystem* Sub)
 		return;
 	}
 
-	// Buildings: all of them, static grey boxes.
-	if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+	// Buildings, split and tinted by type: residential (green) vs workplace (blue).
+	if (UStaticMesh* Cube = LoadCube())
 	{
-		Buildings->SetStaticMesh(Cube);
+		BuildingsRes->SetStaticMesh(Cube);
+		BuildingsWork->SetStaticMesh(Cube);
 	}
+	TintComponent(BuildingsRes, FLinearColor(0.22f, 0.5f, 0.28f), this);    // residential: green
+	TintComponent(BuildingsWork, FLinearColor(0.26f, 0.42f, 0.68f), this);  // workplace: blue
 
 	const int64 BuildingN = static_cast<int64>(Sim->BuildingCount());
-	TArray<FTransform> BoxXf;
-	BoxXf.Reserve(BuildingN);
+	TArray<FTransform> ResXf, WorkXf;
+	ResXf.Reserve(BuildingN / 2);
+	WorkXf.Reserve(BuildingN / 2);
+
 	for (int64 i = 0; i < BuildingN; ++i)
 	{
 		const FSimBridge::FBuildingView B = Sim->GetBuilding(static_cast<size_t>(i));
@@ -179,27 +226,20 @@ void ACityRenderer::BuildBuildings(UCitySimSubsystem* Sub)
 		FTransform T;
 		T.SetScale3D(FVector(WidthM, WidthM, HeightM));
 		T.SetLocation(FVector(P.X, P.Y, HeightM * 0.5f * CityWorld::MetersToUU));
-		BoxXf.Add(T);
-	}
-	if (BoxXf.Num() > 0)
-	{
-		Buildings->AddInstances(BoxXf, /*bShouldReturnIndices=*/false);
-	}
 
-	// Citizen dots: cheap cube mesh, bright orange, cull with distance (only near ones render anyway).
-	if (UStaticMesh* DotMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
-	{
-		Citizens->SetStaticMesh(DotMesh);
+		// Kind 0 = Residential, 1 = Workplace (see SimCore BuildingKind).
+		(B.Kind == 0 ? ResXf : WorkXf).Add(T);
 	}
-	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
-	{
-		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
-		{
-			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.45f, 0.05f));
-			Citizens->SetMaterial(0, MID);
-		}
-	}
-	Citizens->SetCullDistances(/*Start=*/160000, /*End=*/230000);   // ~1.6 km fade to ~2.3 km
+	if (ResXf.Num() > 0)  { BuildingsRes->AddInstances(ResXf, /*bShouldReturnIndices=*/false); }
+	if (WorkXf.Num() > 0) { BuildingsWork->AddInstances(WorkXf, /*bShouldReturnIndices=*/false); }
 
-	UE_LOG(LogTemp, Display, TEXT("CityRenderer: %d building boxes; citizens rendered near-camera only"), BoxXf.Num());
+	// Citizen dots: cheap cube, bright orange, distance-culled (near ones only render anyway).
+	if (UStaticMesh* Cube = LoadCube())
+	{
+		Citizens->SetStaticMesh(Cube);
+	}
+	TintComponent(Citizens, FLinearColor(1.f, 0.45f, 0.05f), this);
+	Citizens->SetCullDistances(/*Start=*/160000, /*End=*/230000);
+
+	UE_LOG(LogTemp, Display, TEXT("CityRenderer: %d residential + %d workplace boxes"), ResXf.Num(), WorkXf.Num());
 }

@@ -28,6 +28,24 @@ void FSimBridge::Generate(uint32_t Citizens, uint64_t Seed, unsigned Threads)
 
 bool FSimBridge::IsReady() const { return Impl->Sim != nullptr; }
 
+bool FSimBridge::SaveToFile(const std::string& Path) const
+{
+	return Impl->Sim ? Impl->Sim->saveToFile(Path) : false;
+}
+
+bool FSimBridge::LoadFromFile(const std::string& Path)
+{
+	auto Loaded = std::make_unique<sim::Simulation>(sim::Config{});
+	if (!Loaded->loadFromFile(Path))
+	{
+		return false;
+	}
+	Impl->Sim = std::move(Loaded);
+	Impl->FracMin = 0.0;
+	Impl->Snap = Impl->Sim->snapshot();
+	return true;
+}
+
 void FSimBridge::AdvanceMinutes(double Minutes)
 {
 	if (!Impl->Sim) return;
