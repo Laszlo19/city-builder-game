@@ -40,10 +40,20 @@ void SCityHud::Construct(const FArguments& InArgs)
 					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 13))
 				]
 
-				// Middle: reserved for the build menu (tabs sourced from modules) later.
-				+ SHorizontalBox::Slot().FillWidth(1.f)
+				// Middle: build tools (Cities-Skylines-style), with a Zones section.
+				+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Center).VAlign(VAlign_Center)
 				[
-					SNullWidget::NullWidget
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)
+					[ MakeToolButton(TEXT("Select"), ETool::Select, FLinearColor(0.45f, 0.45f, 0.5f)) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14.f, 0.f, 4.f, 0.f)
+					[ SNew(STextBlock).Text(FText::FromString(TEXT("Zones:"))).ColorAndOpacity(FLinearColor(0.7f, 0.7f, 0.7f)) ]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)
+					[ MakeToolButton(TEXT("Residential"), ETool::ZoneResidential, FLinearColor(0.22f, 0.6f, 0.28f)) ]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)
+					[ MakeToolButton(TEXT("Commercial"), ETool::ZoneCommercial, FLinearColor(0.22f, 0.4f, 0.78f)) ]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)
+					[ MakeToolButton(TEXT("Industrial"), ETool::ZoneIndustrial, FLinearColor(0.78f, 0.68f, 0.15f)) ]
 				]
 
 				// Right: speed controls, active one highlighted.
@@ -82,6 +92,26 @@ TSharedRef<SWidget> SCityHud::MakeSpeedButton(const FString& Label, ESimSpeed Fo
 		];
 }
 
+TSharedRef<SWidget> SCityHud::MakeToolButton(const FString& Label, ETool ForTool, const FLinearColor& Accent)
+{
+	return SNew(SButton)
+		.ContentPadding(FMargin(12.f, 6.f))
+		.ButtonColorAndOpacity_Lambda([this, ForTool, Accent]() -> FSlateColor
+		{
+			const UCitySimSubsystem* S = Sim.Get();
+			const bool bActive = S && S->GetTool() == ForTool;
+			return bActive ? FSlateColor(Accent) : FSlateColor(FLinearColor(0.22f, 0.22f, 0.25f));
+		})
+		.OnClicked_Lambda([this, ForTool]() -> FReply
+		{
+			if (UCitySimSubsystem* S = Sim.Get()) { S->SetTool(ForTool); }
+			return FReply::Handled();
+		})
+		[
+			SNew(STextBlock).Text(FText::FromString(Label)).ColorAndOpacity(FLinearColor::White)
+		];
+}
+
 FText SCityHud::GetStatsText() const
 {
 	const UCitySimSubsystem* S = Sim.Get();
@@ -96,7 +126,7 @@ FText SCityHud::GetStatsText() const
 		S->GetSpeed() == ESimSpeed::Fast   ? TEXT("Fast")   : TEXT("1x");
 
 	const FString Str = FString::Printf(
-		TEXT("Pop %s     Day %u   %02d:%02d     Avg commute %.1f min\nBuildings %s     %.0f fps     speed [%s]   (1/2/3 speed, F5 save, M menu)"),
+		TEXT("Pop %s     Day %u   %02d:%02d     Avg commute %.1f min\nBuildings %s     %.0f fps     speed [%s]   (1/2/3 speed, LMB inspect, F5 save, M menu)"),
 		*FText::AsNumber(S->Population()).ToString(),
 		S->Day(), M / 60, M % 60,
 		S->AvgCommuteMin(),

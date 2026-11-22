@@ -6,6 +6,7 @@
 
 class UCitySimSubsystem;
 enum class ESimSpeed : uint8;   // defined in CitySimSubsystem.h
+enum class ETool : uint8;
 
 // Cities-Skylines-style bottom bar: a full-width black bar with live stats on the left, speed
 // controls on the right, and the centre reserved for the build menu later. Code-only Slate.
@@ -23,4 +24,5 @@ private:
 
 	FText GetStatsText() const;
 	TSharedRef<SWidget> MakeSpeedButton(const FString& Label, ESimSpeed ForSpeed);
+	TSharedRef<SWidget> MakeToolButton(const FString& Label, ETool ForTool, const FLinearColor& Accent);
 };

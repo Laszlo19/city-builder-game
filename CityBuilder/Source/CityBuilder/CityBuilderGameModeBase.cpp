@@ -2,7 +2,7 @@
 
 #include "CityBuilderGameModeBase.h"
 
-#include "CityFlyPawn.h"
+#include "CityCameraPawn.h"
 #include "CityRenderer.h"
 #include "CityWorldScale.h"
 #include "Engine/DirectionalLight.h"
@@ -45,10 +45,9 @@ namespace
 
 ACityBuilderGameModeBase::ACityBuilderGameModeBase()
 {
-	// Free-fly spectator (ADefaultPawn: WASD + mouse-look) plus mouse-wheel zoom, best for exploring
-	// the city during the prototype. A dedicated city-builder camera (ACityCameraPawn exists as a
-	// start, but needs to clearly beat free-fly before it becomes the default) is parked for later.
-	DefaultPawnClass = ACityFlyPawn::StaticClass();
+	// Cities-Skylines-style camera: cursor visible (so clicking selects/interacts and the HUD is
+	// usable), WASD pan, middle-mouse rotate/tilt, wheel zoom.
+	DefaultPawnClass = ACityCameraPawn::StaticClass();
 }
 
 void ACityBuilderGameModeBase::BeginPlay()

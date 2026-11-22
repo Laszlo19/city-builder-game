@@ -44,8 +44,10 @@ public:
 
 	// Buildings (static after Generate)
 	size_t BuildingCount() const;
-	struct FBuildingView { float X, Y; int Kind; uint32_t Capacity, Occupied; };
+	struct FBuildingView { float X, Y; int Kind; uint32_t Capacity, Occupied; int Zone; };
 	FBuildingView GetBuilding(size_t Index) const;
+	// Index of the building nearest to (x,y) within MaxDistMeters, or -1. For click-to-inspect.
+	int64_t PickBuilding(float XMeters, float YMeters, float MaxDistMeters) const;
 
 	// Citizens
 	size_t CitizenCount() const;

@@ -3,6 +3,7 @@
 #include "SimBridge.h"
 #include "SCityHud.h"
 #include "SCityMenu.h"
+#include "SCityInspector.h"
 #include "Async/Async.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -32,11 +33,13 @@ void UCitySimSubsystem::Deinitialize()
 {
 	if (GEngine && GEngine->GameViewport)
 	{
-		if (Hud.IsValid())  { GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef()); }
-		if (Menu.IsValid()) { GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef()); }
+		if (Hud.IsValid())       { GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef()); }
+		if (Menu.IsValid())      { GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef()); }
+		if (Inspector.IsValid()) { GEngine->GameViewport->RemoveViewportWidgetContent(Inspector.ToSharedRef()); }
 	}
 	Hud.Reset();
 	Menu.Reset();
+	Inspector.Reset();
 	Bridge.Reset();
 	Super::Deinitialize();
 }
@@ -85,6 +88,12 @@ void UCitySimSubsystem::EnsureWidgets()
 		GEngine->GameViewport->AddViewportWidgetContent(M, 20);
 		Menu = M;
 	}
+	if (!Inspector.IsValid())
+	{
+		TSharedRef<SCityInspector> I = SNew(SCityInspector).Sim(this);
+		GEngine->GameViewport->AddViewportWidgetContent(I, 15);
+		Inspector = I;
+	}
 }
 
 void UCitySimSubsystem::ApplyInputMode()
@@ -95,22 +104,65 @@ void UCitySimSubsystem::ApplyInputMode()
 	{
 		return;
 	}
-	if (State == EAppState::InGame)
-	{
-		PC->bShowMouseCursor = false;
-		PC->SetInputMode(FInputModeGameOnly());
-	}
-	else
-	{
-		PC->bShowMouseCursor = true;
-		PC->SetInputMode(FInputModeGameAndUI());
-	}
+	// Cursor stays visible everywhere: the city camera is cursor-driven (not mouse-look), so the
+	// pointer is needed in game to select/interact and to use the HUD, as well as in the menu.
+	PC->bShowMouseCursor = true;
+	PC->SetInputMode(FInputModeGameAndUI());
 }
 
 void UCitySimSubsystem::EnterInGame()
 {
 	Speed = ESimSpeed::Normal;
+	SelectedBuilding = -1;
+	CurrentTool = ETool::Select;
+	ZoneGrid.Reset();
+	bZonesDirty = true;
 	State = EAppState::InGame;
+}
+
+void UCitySimSubsystem::PaintZoneAt(float XMeters, float YMeters)
+{
+	if (State != EAppState::InGame || CurrentTool == ETool::Select)
+	{
+		return;
+	}
+	if (ZoneGrid.Num() != ZoneSide * ZoneSide)
+	{
+		ZoneGrid.SetNumZeroed(ZoneSide * ZoneSide);
+	}
+	const float Cell = ZoneCellMeters();
+	const int32 CellX = FMath::FloorToInt(XMeters / Cell);
+	const int32 CellY = FMath::FloorToInt(YMeters / Cell);
+	if (CellX < 0 || CellY < 0 || CellX >= ZoneSide || CellY >= ZoneSide)
+	{
+		return;
+	}
+	const uint8 Value = static_cast<uint8>(CurrentTool);
+	const int32 Index = CellY * ZoneSide + CellX;
+	if (ZoneGrid[Index] != Value)
+	{
+		ZoneGrid[Index] = Value;
+		bZonesDirty = true;
+	}
+}
+
+uint8 UCitySimSubsystem::ZoneAt(int32 CellX, int32 CellY) const
+{
+	if (ZoneGrid.Num() != ZoneSide * ZoneSide || CellX < 0 || CellY < 0 || CellX >= ZoneSide || CellY >= ZoneSide)
+	{
+		return 0;
+	}
+	return ZoneGrid[CellY * ZoneSide + CellX];
+}
+
+void UCitySimSubsystem::SelectBuildingAt(float XMeters, float YMeters)
+{
+	if (!IsReady() || !Bridge)
+	{
+		SelectedBuilding = -1;
+		return;
+	}
+	SelectedBuilding = static_cast<int32>(Bridge->PickBuilding(XMeters, YMeters, /*MaxDistMeters=*/45.f));
 }
 
 void UCitySimSubsystem::NewCity()
@@ -209,6 +261,10 @@ void UCitySimSubsystem::ReturnToMenu()
 	// Drop the city; the renderer clears itself when the sim is no longer ready.
 	Bridge.Reset();
 	Speed = ESimSpeed::Normal;
+	SelectedBuilding = -1;
+	CurrentTool = ETool::Select;
+	ZoneGrid.Reset();
+	bZonesDirty = true;
 	State = EAppState::Menu;
 }
 
@@ -226,6 +282,12 @@ void UCitySimSubsystem::Tick(float DeltaTime)
 	if (Hud.IsValid())
 	{
 		Hud->SetVisibility(State == EAppState::InGame ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed);
+	}
+	if (Inspector.IsValid())
+	{
+		const bool bShowInspector = (State == EAppState::InGame) && (SelectedBuilding >= 0);
+		// HitTestInvisible: a display-only panel that never eats the click used to pick buildings.
+		Inspector->SetVisibility(bShowInspector ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
 	}
 
 	// Cursor / input mode follows the state.
