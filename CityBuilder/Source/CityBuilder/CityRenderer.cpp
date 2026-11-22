@@ -4,41 +4,89 @@
 #include "CityWorldScale.h"
 #include "SimBridge.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+
+namespace
+{
+	constexpr float DotSizeM = 6.f;    // citizen marker size
+	constexpr float DotZUU = 200.f;    // 2 m above the ground
+}
 
 ACityRenderer::ACityRenderer()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
+	// Buildings: static, so a hierarchical ISM (good for lots of never-moving instances).
 	Buildings = CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(TEXT("Buildings"));
 	SetRootComponent(Buildings);
 	Buildings->SetMobility(EComponentMobility::Movable);
 	Buildings->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Buildings->SetCastShadow(false);   // cheap for thousands of boxes; revisit with real art
+	Buildings->SetCastShadow(false);
+
+	// Citizens: moved every frame, so a plain ISM (HISM would rebuild its tree on each update).
+	Citizens = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Citizens"));
+	Citizens->SetupAttachment(Buildings);
+	Citizens->SetMobility(EComponentMobility::Movable);
+	Citizens->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Citizens->SetCastShadow(false);
 }
 
 void ACityRenderer::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (bBuilt)
+
+	UWorld* W = GetWorld();
+	UCitySimSubsystem* Sub = W ? W->GetSubsystem<UCitySimSubsystem>() : nullptr;
+	if (!Sub || !Sub->IsReady())
 	{
 		return;
 	}
-	if (UWorld* W = GetWorld())
+
+	if (!bBuilt)
 	{
-		if (UCitySimSubsystem* Sub = W->GetSubsystem<UCitySimSubsystem>())
+		BuildScene(Sub);
+		bBuilt = true;
+		return;
+	}
+
+	// Move the citizen dots to their current positions.
+	if (FSimBridge* Sim = Sub->GetSim())
+	{
+		TArray<FTransform> Xf;
+		FillCitizenTransforms(Sim, Xf);
+		if (Xf.Num() > 0)
 		{
-			if (Sub->IsReady())
-			{
-				BuildBuildings(Sub);
-				bBuilt = true;
-			}
+			Citizens->BatchUpdateInstancesTransforms(0, Xf, /*bWorldSpace=*/false, /*bMarkRenderStateDirty=*/true, /*bTeleport=*/true);
 		}
 	}
 }
 
-void ACityRenderer::BuildBuildings(UCitySimSubsystem* Sub)
+void ACityRenderer::FillCitizenTransforms(FSimBridge* Sim, TArray<FTransform>& Out) const
+{
+	Out.Reset();
+	if (!Sim || NumDots <= 0)
+	{
+		return;
+	}
+
+	TArray<float> XY;
+	XY.SetNumUninitialized(NumDots * 2);
+	Sim->FillPositions(0, static_cast<uint32_t>(NumDots), XY.GetData());
+
+	Out.SetNum(NumDots);
+	for (int32 i = 0; i < NumDots; ++i)
+	{
+		const FVector2D P = CityWorld::ToWorldXY(XY[2 * i], XY[2 * i + 1]);
+		FTransform& T = Out[i];
+		T.SetRotation(FQuat::Identity);
+		T.SetScale3D(FVector(DotSizeM));
+		T.SetLocation(FVector(P.X, P.Y, DotZUU));
+	}
+}
+
+void ACityRenderer::BuildScene(UCitySimSubsystem* Sub)
 {
 	FSimBridge* Sim = Sub ? Sub->GetSim() : nullptr;
 	if (!Sim)
@@ -46,35 +94,46 @@ void ACityRenderer::BuildBuildings(UCitySimSubsystem* Sub)
 		return;
 	}
 
+	// --- Buildings (all of them, static grey boxes) ---
 	if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 	{
 		Buildings->SetStaticMesh(Cube);
 	}
 
-	const int64 N = static_cast<int64>(Sim->BuildingCount());
-	TArray<FTransform> Transforms;
-	Transforms.Reserve(N);
-
-	for (int64 i = 0; i < N; ++i)
+	const int64 BuildingN = static_cast<int64>(Sim->BuildingCount());
+	TArray<FTransform> BoxXf;
+	BoxXf.Reserve(BuildingN);
+	for (int64 i = 0; i < BuildingN; ++i)
 	{
 		const FSimBridge::FBuildingView B = Sim->GetBuilding(static_cast<size_t>(i));
 		const FVector2D P = CityWorld::ToWorldXY(B.X, B.Y);
-
-		// Box footprint ~12 m; height grows a little with capacity. Engine cube is 1 m (100 uu), so
-		// a scale of S metres gives an S-metre box; lift it so the base sits on the ground (z = 0).
 		const float WidthM = 12.f;
 		const float HeightM = FMath::Clamp(10.f + FMath::Min<float>(static_cast<float>(B.Capacity), 200.f) * 0.4f, 10.f, 100.f);
 
 		FTransform T;
 		T.SetScale3D(FVector(WidthM, WidthM, HeightM));
 		T.SetLocation(FVector(P.X, P.Y, HeightM * 0.5f * CityWorld::MetersToUU));
-		Transforms.Add(T);
+		BoxXf.Add(T);
 	}
-
-	if (Transforms.Num() > 0)
+	if (BoxXf.Num() > 0)
 	{
-		Buildings->AddInstances(Transforms, /*bShouldReturnIndices=*/false);
+		Buildings->AddInstances(BoxXf, /*bShouldReturnIndices=*/false);
 	}
 
-	UE_LOG(LogTemp, Display, TEXT("CityRenderer: placed %d building boxes"), Transforms.Num());
+	// --- Citizens (capped subset of moving dots) ---
+	if (UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
+	{
+		Citizens->SetStaticMesh(Sphere);
+	}
+
+	NumDots = static_cast<int32>(FMath::Min<int64>(static_cast<int64>(Sim->CitizenCount()), MaxDots));
+	TArray<FTransform> DotXf;
+	FillCitizenTransforms(Sim, DotXf);
+	if (DotXf.Num() > 0)
+	{
+		Citizens->AddInstances(DotXf, /*bShouldReturnIndices=*/false);
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("CityRenderer: %d building boxes, %d citizen dots (of %lld)"),
+		BoxXf.Num(), NumDots, static_cast<int64>(Sim->CitizenCount()));
 }
