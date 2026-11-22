@@ -7,10 +7,10 @@
 class USpringArmComponent;
 class UCameraComponent;
 
-// City-builder camera: a focus point on the ground with a spring-arm camera above it. Pan with
-// WASD / arrows / screen-edge scroll, zoom with the mouse wheel, rotate with Q/E. Pan speed scales
-// with zoom so it feels constant on screen. Input is polled from the PlayerController each tick
-// (plus a direct wheel binding), so no Enhanced Input assets are needed. World scale: 1 m = 100 uu.
+// Cities-Skylines-style camera: a focus point on the ground with a spring-arm camera above it. The
+// cursor stays visible, so left-click selects/interacts (and the HUD is clickable). Pan with WASD /
+// arrows, rotate + tilt by dragging the middle mouse (Q/E also rotate), zoom with the wheel. Pan and
+// rotate speed scale sensibly; 1 m = 100 uu and the focus starts at the map centre (world origin).
 UCLASS()
 class CITYBUILDER_API ACityCameraPawn : public APawn
 {
@@ -28,16 +28,29 @@ protected:
 	UPROPERTY(VisibleAnywhere) USpringArmComponent* SpringArm = nullptr;
 	UPROPERTY(VisibleAnywhere) UCameraComponent* Camera = nullptr;
 
+	// Input handlers.
 	void ZoomIn();
 	void ZoomOut();
+	void SelectUnderCursor();
+	void SpeedPaused();
+	void SpeedNormal();
+	void SpeedFast();
+	void SaveGame();
+	void BackToMenu();
 
-	float CameraYaw = 0.f;          // degrees
-	float TargetArm = 300000.f;     // 3 km back/up
-	float CurrentArm = 300000.f;
-	float MinArm = 20000.f;         // 200 m
-	float MaxArm = 1600000.f;       // 16 km
-	float PitchDeg = -50.f;
+	// Camera state.
+	float CameraYaw = 0.f;
+	float CameraPitch = -50.f;
+	float TargetArm = 150000.f;   // 1.5 km
+	float CurrentArm = 150000.f;
+	float MinArm = 15000.f;       // 150 m
+	float MaxArm = 1200000.f;     // 12 km
+	float MinPitch = -82.f;
+	float MaxPitch = -12.f;
 	float RotSpeedDeg = 90.f;
-	float PanScreensPerSec = 1.2f;  // pan speed as a fraction of the zoom distance per second
+	float PanScreensPerSec = 1.3f;
+
+	FVector2D LastMouse = FVector2D::ZeroVector;
+	bool bRotating = false;
 	bool bInputReady = false;
 };

@@ -104,16 +104,10 @@ void UCitySimSubsystem::ApplyInputMode()
 	{
 		return;
 	}
-	if (State == EAppState::InGame)
-	{
-		PC->bShowMouseCursor = false;
-		PC->SetInputMode(FInputModeGameOnly());
-	}
-	else
-	{
-		PC->bShowMouseCursor = true;
-		PC->SetInputMode(FInputModeGameAndUI());
-	}
+	// Cursor stays visible everywhere: the city camera is cursor-driven (not mouse-look), so the
+	// pointer is needed in game to select/interact and to use the HUD, as well as in the menu.
+	PC->bShowMouseCursor = true;
+	PC->SetInputMode(FInputModeGameAndUI());
 }
 
 void UCitySimSubsystem::EnterInGame()
