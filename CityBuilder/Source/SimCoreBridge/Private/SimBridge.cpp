@@ -8,6 +8,7 @@ struct FSimBridgeImpl
 	std::unique_ptr<sim::Simulation> Sim;
 	double FracMin = 0.0;   // [0,60): minutes into the current simulated hour
 	sim::Snapshot Snap;     // refreshed on each hour tick, read cheaply by the HUD
+	std::vector<uint32_t> NearIds;   // citizens near the camera, from the last RefreshNear
 };
 
 FSimBridge::FSimBridge() : Impl(std::make_unique<FSimBridgeImpl>()) {}
@@ -93,6 +94,38 @@ void FSimBridge::FillPositions(uint32_t First, uint32_t Count, float* OutXY) con
 			continue;
 		}
 		const sim::Simulation::Pos P = Impl->Sim->positionAt(c, Minute);
+		OutXY[2 * i] = P.x;
+		OutXY[2 * i + 1] = P.y;
+	}
+}
+
+void FSimBridge::RefreshNear(float CenterXMeters, float CenterYMeters, float RadiusMeters, size_t MaxCount)
+{
+	Impl->NearIds.clear();
+	if (!Impl->Sim)
+	{
+		return;
+	}
+	const uint16_t Minute = uint16_t(MinuteOfDay());
+	Impl->Sim->queryNear(CenterXMeters, CenterYMeters, RadiusMeters, Minute, &Impl->NearIds);
+	if (Impl->NearIds.size() > MaxCount)
+	{
+		Impl->NearIds.resize(MaxCount);
+	}
+}
+
+size_t FSimBridge::NearCount() const { return Impl->NearIds.size(); }
+
+void FSimBridge::FillNearPositions(float* OutXY) const
+{
+	if (!Impl->Sim || !OutXY)
+	{
+		return;
+	}
+	const uint16_t Minute = uint16_t(MinuteOfDay());
+	for (size_t i = 0; i < Impl->NearIds.size(); ++i)
+	{
+		const sim::Simulation::Pos P = Impl->Sim->positionAt(Impl->NearIds[i], Minute);
 		OutXY[2 * i] = P.x;
 		OutXY[2 * i + 1] = P.y;
 	}

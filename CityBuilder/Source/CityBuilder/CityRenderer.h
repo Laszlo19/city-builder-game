@@ -9,9 +9,9 @@ class UInstancedStaticMeshComponent;
 class UCitySimSubsystem;
 class FSimBridge;
 
-// Render bridge v0: draws SimCore's buildings as static instanced grey boxes, and a moving cloud of
-// citizen dots whose positions come from positionAt each frame. The dot cloud is a capped subset for
-// now (a full 1M GPU crowd via Niagara comes later); buildings are all of them.
+// Render bridge v0: all buildings as static instanced boxes, and only the citizens near the camera
+// as moving dots (sim-LOD: the "who is near" set is refreshed at a low background rate from SimCore's
+// queryNear, then their positions update each frame). Far citizens aren't rendered at all.
 UCLASS()
 class CITYBUILDER_API ACityRenderer : public AActor
 {
@@ -26,9 +26,15 @@ protected:
 	UPROPERTY(VisibleAnywhere) UInstancedStaticMeshComponent* Citizens = nullptr;
 
 	bool bBuilt = false;
-	int32 NumDots = 0;
-	static constexpr int32 MaxDots = 30000;
+	float RefreshTimer = 0.f;
 
-	void BuildScene(UCitySimSubsystem* Sub);
-	void FillCitizenTransforms(FSimBridge* Sim, TArray<FTransform>& Out) const;
+	static constexpr float RefreshInterval = 0.2f;   // re-pick the near set 5x/second
+	static constexpr float NearRadiusM = 1500.f;     // render citizens within ~1.5 km of the camera
+	static constexpr int32 MaxNear = 40000;          // safety cap for dense areas
+
+	void BuildBuildings(UCitySimSubsystem* Sub);
+	void RefreshCitizens(UCitySimSubsystem* Sub);     // re-pick the near set + rebuild instances
+	void UpdateCitizenPositions(UCitySimSubsystem* Sub); // move the current near set each frame
+	void FillNearTransforms(FSimBridge* Sim, TArray<FTransform>& Out) const;
+	FVector2D CameraSimCenter() const;                // camera XY in SimCore metres
 };

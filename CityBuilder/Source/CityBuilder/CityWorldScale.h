@@ -16,4 +16,11 @@ namespace CityWorld
 		return FVector2D((MetersX - MapMeters * 0.5f) * MetersToUU,
 		                 (MetersY - MapMeters * 0.5f) * MetersToUU);
 	}
+
+	// Inverse: Unreal world XY (uu) back to SimCore metres.
+	FORCEINLINE FVector2D ToSimMeters(float WorldX, float WorldY)
+	{
+		return FVector2D(WorldX / MetersToUU + MapMeters * 0.5f,
+		                 WorldY / MetersToUU + MapMeters * 0.5f);
+	}
 }
