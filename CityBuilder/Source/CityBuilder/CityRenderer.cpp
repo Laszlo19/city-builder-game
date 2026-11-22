@@ -135,6 +135,9 @@ void ACityRenderer::BuildScene(UCitySimSubsystem* Sub)
 	{
 		Citizens->SetStaticMesh(DotMesh);
 	}
+	// Citizen dots fade out with distance and are invisible far away (only near-camera people
+	// matter visually). The full version is camera-facing 2D sprites via Niagara later.
+	Citizens->SetCullDistances(/*Start=*/280000, /*End=*/420000);   // ~2.8 km fade to ~4.2 km
 	// Bright orange so the citizen dots stand out against the grey buildings and ground.
 	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
 	{
