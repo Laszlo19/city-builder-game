@@ -53,6 +53,33 @@ void ACityFlyPawn::SetupPlayerInputComponent(UInputComponent* InInputComponent)
 		// M returns to the menu. (Esc also does, but in the editor Esc stops Play-In-Editor first.)
 		InInputComponent->BindKey(EKeys::M, IE_Pressed, this, &ACityFlyPawn::BackToMenu);
 		InInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ACityFlyPawn::BackToMenu);
+		InInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ACityFlyPawn::SelectAtCrosshair);
+	}
+}
+
+void ACityFlyPawn::SelectAtCrosshair()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	UWorld* W = GetWorld();
+	UCitySimSubsystem* S = W ? W->GetSubsystem<UCitySimSubsystem>() : nullptr;
+	if (!PC || !S)
+	{
+		return;
+	}
+
+	// Pick what's at the screen centre: project a ray and intersect the ground plane (z = 0).
+	int32 ViewX = 0, ViewY = 0;
+	PC->GetViewportSize(ViewX, ViewY);
+	FVector Origin, Dir;
+	if (PC->DeprojectScreenPositionToWorld(ViewX * 0.5f, ViewY * 0.5f, Origin, Dir) && FMath::Abs(Dir.Z) > KINDA_SMALL_NUMBER)
+	{
+		const float T = -Origin.Z / Dir.Z;
+		if (T > 0.f)
+		{
+			const FVector Hit = Origin + Dir * T;
+			const FVector2D SimXY = CityWorld::ToSimMeters(Hit.X, Hit.Y);
+			S->SelectBuildingAt(SimXY.X, SimXY.Y);
+		}
 	}
 }
 

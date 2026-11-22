@@ -92,7 +92,31 @@ FSimBridge::FBuildingView FSimBridge::GetBuilding(size_t Index) const
 	V.Kind = int(B.kind[Index]);
 	V.Capacity = B.capacity[Index];
 	V.Occupied = B.occupied[Index];
+	V.Zone = int(B.zone[Index]);
 	return V;
+}
+
+int64_t FSimBridge::PickBuilding(float XMeters, float YMeters, float MaxDistMeters) const
+{
+	if (!Impl->Sim)
+	{
+		return -1;
+	}
+	const sim::Buildings& B = Impl->Sim->buildings();
+	int64_t Best = -1;
+	float BestD2 = MaxDistMeters * MaxDistMeters;
+	for (size_t i = 0; i < B.size(); ++i)
+	{
+		const float dx = B.x[i] - XMeters;
+		const float dy = B.y[i] - YMeters;
+		const float d2 = dx * dx + dy * dy;
+		if (d2 < BestD2)
+		{
+			BestD2 = d2;
+			Best = int64_t(i);
+		}
+	}
+	return Best;
 }
 
 size_t FSimBridge::CitizenCount() const { return Impl->Sim ? Impl->Sim->citizens().size() : 0; }

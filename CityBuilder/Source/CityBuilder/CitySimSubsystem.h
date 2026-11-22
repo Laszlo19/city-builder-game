@@ -48,6 +48,10 @@ public:
 	void ReturnToMenu();
 	bool HasSave() const;
 
+	// Building inspector: select the building nearest a world point (SimCore metres), or deselect.
+	void SelectBuildingAt(float XMeters, float YMeters);
+	int32 GetSelectedBuilding() const { return SelectedBuilding; }
+
 	// Speed control (HUD buttons / keys).
 	void SetSpeed(ESimSpeed InSpeed) { Speed = InSpeed; }
 	ESimSpeed GetSpeed() const { return Speed; }
@@ -72,6 +76,8 @@ private:
 	TUniquePtr<FSimBridge> Bridge;
 	TSharedPtr<SWidget> Hud;
 	TSharedPtr<SWidget> Menu;
+	TSharedPtr<SWidget> Inspector;
+	int32 SelectedBuilding = -1;
 
 	EAppState State = EAppState::Menu;
 	EAppState LastAppliedState = EAppState::Loading;   // force the first ApplyInputMode

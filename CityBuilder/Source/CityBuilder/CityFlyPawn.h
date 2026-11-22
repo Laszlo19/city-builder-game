@@ -29,4 +29,5 @@ protected:
 	void SpeedFast();
 	void SaveGame();
 	void BackToMenu();
+	void SelectAtCrosshair();
 };

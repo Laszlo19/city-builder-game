@@ -3,6 +3,7 @@
 #include "SimBridge.h"
 #include "SCityHud.h"
 #include "SCityMenu.h"
+#include "SCityInspector.h"
 #include "Async/Async.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -32,11 +33,13 @@ void UCitySimSubsystem::Deinitialize()
 {
 	if (GEngine && GEngine->GameViewport)
 	{
-		if (Hud.IsValid())  { GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef()); }
-		if (Menu.IsValid()) { GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef()); }
+		if (Hud.IsValid())       { GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef()); }
+		if (Menu.IsValid())      { GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef()); }
+		if (Inspector.IsValid()) { GEngine->GameViewport->RemoveViewportWidgetContent(Inspector.ToSharedRef()); }
 	}
 	Hud.Reset();
 	Menu.Reset();
+	Inspector.Reset();
 	Bridge.Reset();
 	Super::Deinitialize();
 }
@@ -85,6 +88,12 @@ void UCitySimSubsystem::EnsureWidgets()
 		GEngine->GameViewport->AddViewportWidgetContent(M, 20);
 		Menu = M;
 	}
+	if (!Inspector.IsValid())
+	{
+		TSharedRef<SCityInspector> I = SNew(SCityInspector).Sim(this);
+		GEngine->GameViewport->AddViewportWidgetContent(I, 15);
+		Inspector = I;
+	}
 }
 
 void UCitySimSubsystem::ApplyInputMode()
@@ -110,7 +119,18 @@ void UCitySimSubsystem::ApplyInputMode()
 void UCitySimSubsystem::EnterInGame()
 {
 	Speed = ESimSpeed::Normal;
+	SelectedBuilding = -1;
 	State = EAppState::InGame;
+}
+
+void UCitySimSubsystem::SelectBuildingAt(float XMeters, float YMeters)
+{
+	if (!IsReady() || !Bridge)
+	{
+		SelectedBuilding = -1;
+		return;
+	}
+	SelectedBuilding = static_cast<int32>(Bridge->PickBuilding(XMeters, YMeters, /*MaxDistMeters=*/45.f));
 }
 
 void UCitySimSubsystem::NewCity()
@@ -209,6 +229,7 @@ void UCitySimSubsystem::ReturnToMenu()
 	// Drop the city; the renderer clears itself when the sim is no longer ready.
 	Bridge.Reset();
 	Speed = ESimSpeed::Normal;
+	SelectedBuilding = -1;
 	State = EAppState::Menu;
 }
 
@@ -226,6 +247,12 @@ void UCitySimSubsystem::Tick(float DeltaTime)
 	if (Hud.IsValid())
 	{
 		Hud->SetVisibility(State == EAppState::InGame ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed);
+	}
+	if (Inspector.IsValid())
+	{
+		const bool bShowInspector = (State == EAppState::InGame) && (SelectedBuilding >= 0);
+		// HitTestInvisible: a display-only panel that never eats the click used to pick buildings.
+		Inspector->SetVisibility(bShowInspector ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
 	}
 
 	// Cursor / input mode follows the state.
