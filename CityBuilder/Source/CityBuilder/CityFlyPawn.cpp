@@ -50,6 +50,9 @@ void ACityFlyPawn::SetupPlayerInputComponent(UInputComponent* InInputComponent)
 		InInputComponent->BindKey(EKeys::Two, IE_Pressed, this, &ACityFlyPawn::SpeedNormal);
 		InInputComponent->BindKey(EKeys::Three, IE_Pressed, this, &ACityFlyPawn::SpeedFast);
 		InInputComponent->BindKey(EKeys::F5, IE_Pressed, this, &ACityFlyPawn::SaveGame);
+		// M returns to the menu. (Esc also does, but in the editor Esc stops Play-In-Editor first.)
+		InInputComponent->BindKey(EKeys::M, IE_Pressed, this, &ACityFlyPawn::BackToMenu);
+		InInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ACityFlyPawn::BackToMenu);
 	}
 }
 
@@ -83,4 +86,9 @@ void ACityFlyPawn::SpeedFast()
 void ACityFlyPawn::SaveGame()
 {
 	if (UWorld* W = GetWorld()) { if (UCitySimSubsystem* S = W->GetSubsystem<UCitySimSubsystem>()) { S->SaveCity(); } }
+}
+
+void ACityFlyPawn::BackToMenu()
+{
+	if (UWorld* W = GetWorld()) { if (UCitySimSubsystem* S = W->GetSubsystem<UCitySimSubsystem>()) { S->ReturnToMenu(); } }
 }

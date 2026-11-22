@@ -45,6 +45,7 @@ public:
 	void LoadCity();
 	void SaveCity();
 	void QuitGame();
+	void ReturnToMenu();
 	bool HasSave() const;
 
 	// Speed control (HUD buttons / keys).

@@ -200,6 +200,18 @@ void UCitySimSubsystem::QuitGame()
 	}
 }
 
+void UCitySimSubsystem::ReturnToMenu()
+{
+	if (State != EAppState::InGame)
+	{
+		return;
+	}
+	// Drop the city; the renderer clears itself when the sim is no longer ready.
+	Bridge.Reset();
+	Speed = ESimSpeed::Normal;
+	State = EAppState::Menu;
+}
+
 void UCitySimSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);

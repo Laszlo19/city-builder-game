@@ -9,9 +9,9 @@ class UInstancedStaticMeshComponent;
 class UCitySimSubsystem;
 class FSimBridge;
 
-// Render bridge v0: all buildings as static instanced boxes, and only the citizens near the camera
-// as moving dots (sim-LOD: the "who is near" set is refreshed at a low background rate from SimCore's
-// queryNear, then their positions update each frame). Far citizens aren't rendered at all.
+// Render bridge v0: buildings as static instanced boxes, colour-coded by type (residential vs
+// workplace), and only the near-camera citizens as moving dots (sim-LOD). Clears itself when the
+// city goes away (back to menu).
 UCLASS()
 class CITYBUILDER_API ACityRenderer : public AActor
 {
@@ -22,19 +22,22 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
-	UPROPERTY(VisibleAnywhere) UHierarchicalInstancedStaticMeshComponent* Buildings = nullptr;
+	UPROPERTY(VisibleAnywhere) USceneComponent* Root = nullptr;
+	UPROPERTY(VisibleAnywhere) UHierarchicalInstancedStaticMeshComponent* BuildingsRes = nullptr;
+	UPROPERTY(VisibleAnywhere) UHierarchicalInstancedStaticMeshComponent* BuildingsWork = nullptr;
 	UPROPERTY(VisibleAnywhere) UInstancedStaticMeshComponent* Citizens = nullptr;
 
 	bool bBuilt = false;
 	float RefreshTimer = 0.f;
 
-	static constexpr float RefreshInterval = 0.2f;   // re-pick the near set 5x/second
-	static constexpr float NearRadiusM = 1500.f;     // render citizens within ~1.5 km of the camera
-	static constexpr int32 MaxNear = 40000;          // safety cap for dense areas
+	static constexpr float RefreshInterval = 0.2f;
+	static constexpr float NearRadiusM = 1500.f;
+	static constexpr int32 MaxNear = 40000;
 
-	void BuildBuildings(UCitySimSubsystem* Sub);
-	void RefreshCitizens(UCitySimSubsystem* Sub);     // re-pick the near set + rebuild instances
-	void UpdateCitizenPositions(UCitySimSubsystem* Sub); // move the current near set each frame
+	void BuildCity(UCitySimSubsystem* Sub);
+	void ClearCity();
+	void RefreshCitizens(UCitySimSubsystem* Sub);
+	void UpdateCitizenPositions(UCitySimSubsystem* Sub);
 	void FillNearTransforms(FSimBridge* Sim, TArray<FTransform>& Out) const;
-	FVector2D CameraSimCenter() const;                // camera XY in SimCore metres
+	FVector2D CameraSimCenter() const;
 };

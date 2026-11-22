@@ -28,4 +28,5 @@ protected:
 	void SpeedNormal();
 	void SpeedFast();
 	void SaveGame();
+	void BackToMenu();
 };
