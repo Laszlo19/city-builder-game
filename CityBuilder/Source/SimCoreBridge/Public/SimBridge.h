@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 
 // Plain-C++ facade over sim::Simulation. Deliberately free of both Unreal types and SimCore
 // headers (the simulation is hidden behind a pimpl), so the game module can drive the real
@@ -19,6 +20,11 @@ public:
 	// Create and populate a city. Blocks (~1 s at 1M). Threads 0 = all hardware threads.
 	void Generate(uint32_t Citizens, uint64_t Seed = 12345, unsigned Threads = 0);
 	bool IsReady() const;
+
+	// Binary save/load of the full authoritative state (SimCore guarantees a deterministic round
+	// trip). Load replaces the current city. Both do file I/O; call them off the game thread.
+	bool SaveToFile(const std::string& Path) const;
+	bool LoadFromFile(const std::string& Path);
 
 	// Advance simulated time. Runs the core one hour at a time as whole hours accrue; the
 	// fractional minute is used only to compute render positions between hourly decision passes.

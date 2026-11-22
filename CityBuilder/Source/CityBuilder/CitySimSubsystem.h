@@ -2,8 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
-#include "Widgets/SWidget.h"   // complete type for the TSharedPtr<SWidget> HUD member
-#include "SimBridge.h"         // complete type: TUniquePtr<FSimBridge> needs it
+#include "Widgets/SWidget.h"
+#include "SimBridge.h"
 #include "CitySimSubsystem.generated.h"
 
 // Simulation speed selected from the HUD.
@@ -14,9 +14,17 @@ enum class ESimSpeed : uint8
 	Fast      // 6 simulated hours per real second
 };
 
-// Owns the single authoritative SimCore simulation for a game world, ticks it at the chosen speed,
-// and shows an in-game HUD (population, clock, fps + speed buttons). Rendering of buildings and
-// citizens comes in a later slice.
+// Top-level app flow.
+enum class EAppState : uint8
+{
+	Menu,      // main menu, no city
+	Loading,   // generating or loading a city (off the game thread)
+	InGame
+};
+
+// Owns the single authoritative SimCore simulation for a game world and drives the app flow:
+// main menu -> (New City / Load City) -> running city. Generation and load run off the game thread
+// so the UI never freezes. Shows the main menu and the in-game HUD.
 UCLASS()
 class CITYBUILDER_API UCitySimSubsystem : public UTickableWorldSubsystem
 {
@@ -31,12 +39,20 @@ public:
 
 	FSimBridge* GetSim() const { return Bridge.Get(); }
 
-	// Speed control (HUD buttons).
+	// App flow (driven by the menu / keys).
+	EAppState GetAppState() const { return State; }
+	void NewCity();
+	void LoadCity();
+	void SaveCity();
+	void QuitGame();
+	bool HasSave() const;
+
+	// Speed control (HUD buttons / keys).
 	void SetSpeed(ESimSpeed InSpeed) { Speed = InSpeed; }
 	ESimSpeed GetSpeed() const { return Speed; }
 
 	// Read-only stats for the HUD.
-	bool IsReady() const { return bGenerated; }
+	bool IsReady() const { return State == EAppState::InGame && Bridge.IsValid(); }
 	int64 Population() const { return Bridge ? (int64)Bridge->Population() : 0; }
 	uint32 Day() const { return Bridge ? Bridge->Day() : 0; }
 	int MinuteOfDay() const { return Bridge ? Bridge->MinuteOfDay() : 0; }
@@ -47,10 +63,17 @@ public:
 
 private:
 	double SpeedToMinutesPerSecond() const;
+	void EnsureWidgets();
+	void ApplyInputMode();
+	void EnterInGame();
+	FString SavePath() const;
 
 	TUniquePtr<FSimBridge> Bridge;
 	TSharedPtr<SWidget> Hud;
-	bool bGenerated = false;
+	TSharedPtr<SWidget> Menu;
+
+	EAppState State = EAppState::Menu;
+	EAppState LastAppliedState = EAppState::Loading;   // force the first ApplyInputMode
 	ESimSpeed Speed = ESimSpeed::Normal;
 	float SmoothedFps = 0.f;
 
