@@ -11,8 +11,31 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+	// A lightweight rendering profile for the prototype. The default UE5 project + lit template level
+	// enable Lumen GI, Lumen reflections, hardware ray tracing and volumetric clouds/fog, which tank
+	// framerate on mid-range GPUs (and are well above our min-spec target). Turn them down at startup.
+	void ApplyLiteRenderingProfile()
+	{
+		auto SetI = [](const TCHAR* Name, int32 Value)
+		{
+			if (IConsoleVariable* CV = IConsoleManager::Get().FindConsoleVariable(Name))
+			{
+				CV->Set(Value, ECVF_SetByGameSetting);
+			}
+		};
+		SetI(TEXT("r.DynamicGlobalIlluminationMethod"), 0);   // no Lumen GI (biggest cost)
+		SetI(TEXT("r.ReflectionMethod"), 2);                  // screen-space reflections, not Lumen
+		SetI(TEXT("r.Lumen.HardwareRayTracing"), 0);
+		SetI(TEXT("r.VolumetricCloud"), 0);                   // volumetric clouds are expensive
+		SetI(TEXT("r.VolumetricFog"), 0);
+	}
+}
 
 ACityBuilderGameModeBase::ACityBuilderGameModeBase()
 {
@@ -25,6 +48,8 @@ ACityBuilderGameModeBase::ACityBuilderGameModeBase()
 void ACityBuilderGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
+
+	ApplyLiteRenderingProfile();
 
 	UWorld* World = GetWorld();
 	if (!World)
