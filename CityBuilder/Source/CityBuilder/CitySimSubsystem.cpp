@@ -70,6 +70,45 @@ void UCitySimSubsystem::RegisterCoreUI()
 	Ui->BindCommand(TEXT("Core.app.newCity"), [this](const FString&) { NewCity(); });
 	Ui->BindCommand(TEXT("Core.app.loadCity"),[this](const FString&) { LoadCity(); });
 	Ui->BindCommand(TEXT("Core.app.quit"),    [this](const FString&) { QuitGame(); });
+
+	// Inspector sections (one per concern; modules add more later). Both read the selected building.
+	Ui->RegisterInspectorSection(TEXT("Core.building"), [this](FText& Title, FText& Body) -> bool
+	{
+		const int32 Index = GetSelectedBuilding();
+		FSimBridge* B = GetSim();
+		if (Index < 0 || !B || static_cast<size_t>(Index) >= B->BuildingCount())
+		{
+			return false;
+		}
+		const FSimBridge::FBuildingView V = B->GetBuilding(static_cast<size_t>(Index));
+		const bool bRes = (V.Kind == 0);
+		const uint32 Occ = V.Occupied, Cap = V.Capacity;
+		const float Pct = Cap > 0 ? 100.f * float(Occ) / float(Cap) : 0.f;
+		const uint32 Free = Cap > Occ ? Cap - Occ : 0u;
+		const FString Status = bRes
+			? (Free > 0 ? FString::Printf(TEXT("%u homes vacant"), Free) : TEXT("Fully occupied"))
+			: (Free > 0 ? FString::Printf(TEXT("%u jobs open"), Free) : TEXT("Fully staffed"));
+		Title = FText::FromString(bRes ? TEXT("Residential") : TEXT("Workplace"));
+		Body = FText::FromString(FString::Printf(TEXT("%s: %u / %u  (%.0f%%)\n%s"),
+			bRes ? TEXT("Residents") : TEXT("Jobs filled"), Occ, Cap, Pct, *Status));
+		return true;
+	});
+	Ui->RegisterInspectorSection(TEXT("Core.zoning"), [this](FText& Title, FText& Body) -> bool
+	{
+		const int32 Index = GetSelectedBuilding();
+		FSimBridge* B = GetSim();
+		if (Index < 0 || !B || static_cast<size_t>(Index) >= B->BuildingCount())
+		{
+			return false;
+		}
+		const FSimBridge::FBuildingView V = B->GetBuilding(static_cast<size_t>(Index));
+		const float Cell = ZoneCellMeters();
+		const uint8 Z = ZoneAt(FMath::FloorToInt(V.X / Cell), FMath::FloorToInt(V.Y / Cell));
+		const TCHAR* Name = Z == 1 ? TEXT("Residential") : Z == 2 ? TEXT("Commercial") : Z == 3 ? TEXT("Industrial") : TEXT("Unzoned");
+		Title = FText::FromString(TEXT("Zoning"));
+		Body = FText::FromString(FString::Printf(TEXT("Painted zone here: %s"), Name));
+		return true;
+	});
 }
 
 void UCitySimSubsystem::Deinitialize()

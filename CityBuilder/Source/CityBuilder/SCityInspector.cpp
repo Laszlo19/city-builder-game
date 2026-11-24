@@ -32,42 +32,24 @@ void SCityInspector::Construct(const FArguments& InArgs)
 FText SCityInspector::GetInfoText() const
 {
 	const UCitySimSubsystem* S = Sim.Get();
-	if (!S || !S->IsReady())
+	if (!S || !S->IsReady() || S->GetSelectedBuilding() < 0)
 	{
 		return FText::GetEmpty();
 	}
 
-	const int32 Index = S->GetSelectedBuilding();
-	FSimBridge* Bridge = S->GetSim();
-	if (Index < 0 || !Bridge || static_cast<size_t>(Index) >= Bridge->BuildingCount())
+	// Compose every registered inspector section that applies to the current selection.
+	FString Out;
+	for (const FInspectorSection& Section : S->UI().InspectorSections())
 	{
-		return FText::GetEmpty();
+		FText Title, Body;
+		if (Section.Build(Title, Body))
+		{
+			if (!Out.IsEmpty())
+			{
+				Out += TEXT("\n\n");
+			}
+			Out += Title.ToString() + TEXT("\n") + Body.ToString();
+		}
 	}
-
-	const FSimBridge::FBuildingView B = Bridge->GetBuilding(static_cast<size_t>(Index));
-	const bool bResidential = (B.Kind == 0);
-	const uint32_t Occ = B.Occupied;
-	const uint32_t Cap = B.Capacity;
-	const float Pct = Cap > 0 ? 100.f * float(Occ) / float(Cap) : 0.f;
-	const uint32_t Free = Cap > Occ ? Cap - Occ : 0u;
-
-	FString Status;
-	if (bResidential)
-	{
-		Status = (Free > 0) ? FString::Printf(TEXT("%u homes vacant"), Free) : TEXT("Fully occupied");
-	}
-	else
-	{
-		Status = (Free > 0) ? FString::Printf(TEXT("%u jobs open"), Free) : TEXT("Fully staffed");
-	}
-
-	const FString Text = FString::Printf(
-		TEXT("%s\nZone %d\n%s: %u / %u  (%.0f%%)\n%s"),
-		bResidential ? TEXT("Residential") : TEXT("Workplace"),
-		B.Zone,
-		bResidential ? TEXT("Residents") : TEXT("Jobs filled"),
-		Occ, Cap, Pct,
-		*Status);
-
-	return FText::FromString(Text);
+	return FText::FromString(Out);
 }

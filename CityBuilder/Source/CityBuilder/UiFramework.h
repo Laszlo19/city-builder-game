@@ -17,6 +17,14 @@ struct FUiTool
 	int32 ZoneValue = 0;                                     // >0: paints this zone-grid value
 };
 
+// One section of the building inspector. Build() fills Title/Body for the current selection and returns
+// true if the section applies (false to skip). Modules register one per behavior they contribute.
+struct FInspectorSection
+{
+	FName Id;
+	TFunction<bool(FText& OutTitle, FText& OutBody)> Build;
+};
+
 class FUiFramework
 {
 public:
@@ -56,8 +64,13 @@ public:
 		return nullptr;
 	}
 
+	// Inspector sections (one per behavior/module), composed top-to-bottom for a selection.
+	void RegisterInspectorSection(FName Id, TFunction<bool(FText&, FText&)> Fn) { Sections.Add({ Id, MoveTemp(Fn) }); }
+	const TArray<FInspectorSection>& InspectorSections() const { return Sections; }
+
 private:
 	TMap<FName, FValueFn> Values;
 	TMap<FName, FCommandFn> Commands;
 	TArray<FUiTool> ToolList;
+	TArray<FInspectorSection> Sections;
 };
