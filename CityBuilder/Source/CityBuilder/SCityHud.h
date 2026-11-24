@@ -5,11 +5,9 @@
 #include "Widgets/DeclarativeSyntaxSupport.h"
 
 class UCitySimSubsystem;
-enum class ESimSpeed : uint8;   // defined in CitySimSubsystem.h
-enum class ETool : uint8;
 
-// Cities-Skylines-style bottom bar: a full-width black bar with live stats on the left, speed
-// controls on the right, and the centre reserved for the build menu later. Code-only Slate.
+// Cities-Skylines-style bottom bar. Reads values and fires commands through the UI framework by name
+// (Core.sim.*, Core.time.*, Core.tool.*) — it holds no game data and no game enums.
 class SCityHud : public SCompoundWidget
 {
 public:
@@ -22,7 +20,10 @@ public:
 private:
 	TWeakObjectPtr<UCitySimSubsystem> Sim;
 
+	FText Read(FName Name) const;
+	void Send(FName Name, const FString& Arg = FString()) const;
+
 	FText GetStatsText() const;
-	TSharedRef<SWidget> MakeSpeedButton(const FString& Label, ESimSpeed ForSpeed);
-	TSharedRef<SWidget> MakeToolButton(const FString& Label, ETool ForTool, const FLinearColor& Accent);
+	TSharedRef<SWidget> MakeSpeedButton(const FString& Label, const FString& SpeedId);
+	TSharedRef<SWidget> MakeToolButton(const FString& Label, const FString& ToolId, const FLinearColor& Accent);
 };

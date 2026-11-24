@@ -4,6 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "Widgets/SWidget.h"
 #include "SimBridge.h"
+#include "UiFramework.h"
 #include "CitySimSubsystem.generated.h"
 
 // Simulation speed selected from the HUD.
@@ -48,6 +49,9 @@ public:
 
 	FSimBridge* GetSim() const { return Bridge.Get(); }
 
+	// The UI framework registry (named bindings + commands). Widgets read/send through this.
+	FUiFramework& UI() const { return *Ui; }
+
 	// App flow (driven by the menu / keys).
 	EAppState GetAppState() const { return State; }
 	void NewCity();
@@ -86,12 +90,14 @@ public:
 
 private:
 	double SpeedToMinutesPerSecond() const;
+	void RegisterCoreUI();
 	void EnsureWidgets();
 	void ApplyInputMode();
 	void EnterInGame();
 	FString SavePath() const;
 
 	TUniquePtr<FSimBridge> Bridge;
+	TUniquePtr<FUiFramework> Ui;
 	TSharedPtr<SWidget> Hud;
 	TSharedPtr<SWidget> Menu;
 	TSharedPtr<SWidget> Inspector;

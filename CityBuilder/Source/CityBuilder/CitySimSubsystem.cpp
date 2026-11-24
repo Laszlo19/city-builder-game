@@ -27,6 +27,58 @@ bool UCitySimSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void UCitySimSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	Ui = MakeUnique<FUiFramework>();
+	RegisterCoreUI();
+}
+
+void UCitySimSubsystem::RegisterCoreUI()
+{
+	// Value bindings (read by the UI). Safe before a city exists: they return 0/empty until InGame.
+	Ui->BindValue(TEXT("Core.sim.population"), [this] { return FText::AsNumber(Population()); });
+	Ui->BindValue(TEXT("Core.sim.clock"), [this]
+	{
+		const int M = MinuteOfDay();
+		return FText::FromString(FString::Printf(TEXT("Day %u  %02d:%02d"), Day(), M / 60, M % 60));
+	});
+	Ui->BindValue(TEXT("Core.sim.avgCommute"), [this] { return FText::FromString(FString::Printf(TEXT("%.1f min"), AvgCommuteMin())); });
+	Ui->BindValue(TEXT("Core.sim.buildings"), [this] { return FText::AsNumber(BuildingCount()); });
+	Ui->BindValue(TEXT("Core.sim.fps"), [this] { return FText::FromString(FString::Printf(TEXT("%.0f"), Fps())); });
+	Ui->BindValue(TEXT("Core.time.speedLabel"), [this]
+	{
+		return FText::FromString(GetSpeed() == ESimSpeed::Paused ? TEXT("Paused") : GetSpeed() == ESimSpeed::Fast ? TEXT("Fast") : TEXT("1x"));
+	});
+	Ui->BindValue(TEXT("Core.time.speedId"), [this]
+	{
+		return FText::FromString(GetSpeed() == ESimSpeed::Paused ? TEXT("paused") : GetSpeed() == ESimSpeed::Fast ? TEXT("fast") : TEXT("normal"));
+	});
+	Ui->BindValue(TEXT("Core.tool.currentId"), [this]
+	{
+		switch (GetTool())
+		{
+		case ETool::ZoneResidential: return FText::FromString(TEXT("zoneR"));
+		case ETool::ZoneCommercial:  return FText::FromString(TEXT("zoneC"));
+		case ETool::ZoneIndustrial:  return FText::FromString(TEXT("zoneI"));
+		default:                     return FText::FromString(TEXT("select"));
+		}
+	});
+
+	// Commands (sent by the UI). Argument is a small string id where one is needed.
+	Ui->BindCommand(TEXT("Core.time.setSpeed"), [this](const FString& A)
+	{
+		SetSpeed(A == TEXT("paused") ? ESimSpeed::Paused : A == TEXT("fast") ? ESimSpeed::Fast : ESimSpeed::Normal);
+	});
+	Ui->BindCommand(TEXT("Core.tool.set"), [this](const FString& A)
+	{
+		if (A == TEXT("zoneR"))      { SetTool(ETool::ZoneResidential); }
+		else if (A == TEXT("zoneC")) { SetTool(ETool::ZoneCommercial); }
+		else if (A == TEXT("zoneI")) { SetTool(ETool::ZoneIndustrial); }
+		else                         { SetTool(ETool::Select); }
+	});
+	Ui->BindCommand(TEXT("Core.app.save"),    [this](const FString&) { SaveCity(); });
+	Ui->BindCommand(TEXT("Core.app.menu"),    [this](const FString&) { ReturnToMenu(); });
+	Ui->BindCommand(TEXT("Core.app.newCity"), [this](const FString&) { NewCity(); });
+	Ui->BindCommand(TEXT("Core.app.loadCity"),[this](const FString&) { LoadCity(); });
+	Ui->BindCommand(TEXT("Core.app.quit"),    [this](const FString&) { QuitGame(); });
 }
 
 void UCitySimSubsystem::Deinitialize()
