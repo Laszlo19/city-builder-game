@@ -212,15 +212,8 @@ void ACityCameraPawn::OnLeftPressed()
 	{
 		return;
 	}
-	if (S->CurrentToolPaints())
-	{
-		S->PaintZoneAt(Sim.X, Sim.Y);
-		bPainting = true;   // keep painting while dragging (see Tick)
-	}
-	else
-	{
-		S->SelectBuildingAt(Sim.X, Sim.Y);
-	}
+	S->ToolClickAt(Sim.X, Sim.Y);
+	bPainting = S->CurrentToolPaints();   // only zone tools keep painting while dragging (see Tick)
 }
 
 void ACityCameraPawn::SpeedPaused()

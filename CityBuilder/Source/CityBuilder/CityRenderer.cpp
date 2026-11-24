@@ -63,6 +63,10 @@ ACityRenderer::ACityRenderer()
 	Citizens->SetupAttachment(Root);
 	SetupInstances(Citizens);
 
+	Roads = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Roads"));
+	Roads->SetupAttachment(Root);
+	SetupInstances(Roads);
+
 	Overlay0 = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Overlay0"));
 	Overlay0->SetupAttachment(Root);
 	SetupInstances(Overlay0);
@@ -108,6 +112,10 @@ void ACityRenderer::Tick(float DeltaSeconds)
 	{
 		RebuildOverlay(Sub);
 	}
+	if (Sub->ConsumeRoadsDirty())
+	{
+		RebuildRoads(Sub);
+	}
 
 	RefreshTimer += DeltaSeconds;
 	if (RefreshTimer >= RefreshInterval)
@@ -127,9 +135,48 @@ void ACityRenderer::ClearCity()
 	BuildingsRes->ClearInstances();
 	BuildingsWork->ClearInstances();
 	Citizens->ClearInstances();
+	Roads->ClearInstances();
 	Overlay0->ClearInstances();
 	Overlay1->ClearInstances();
 	Overlay2->ClearInstances();
+}
+
+void ACityRenderer::RebuildRoads(UCitySimSubsystem* Sub)
+{
+	Roads->ClearInstances();
+	if (!Sub)
+	{
+		return;
+	}
+	const int32 N = Sub->RoadSegmentCount();
+	const float WidthM = 8.f;
+	const float ThickM = 0.4f;
+	TArray<FTransform> Xf;
+	Xf.Reserve(N);
+	for (int32 i = 0; i < N; ++i)
+	{
+		FVector2D A, B;
+		if (!Sub->GetRoadSegment(i, A, B))
+		{
+			continue;
+		}
+		const FVector2D WA = CityWorld::ToWorldXY(A.X, A.Y);
+		const FVector2D WB = CityWorld::ToWorldXY(B.X, B.Y);
+		const FVector2D Mid = (WA + WB) * 0.5f;
+		const FVector2D D = WB - WA;
+		const float LenM = D.Size() / CityWorld::MetersToUU;
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X));
+
+		FTransform T;
+		T.SetRotation(FRotator(0.f, Yaw, 0.f).Quaternion());
+		T.SetScale3D(FVector(LenM, WidthM, ThickM));   // cube is 1 m: X=length, Y=width, Z=thickness (metres)
+		T.SetLocation(FVector(Mid.X, Mid.Y, 20.f));    // just above the ground, over zone tiles
+		Xf.Add(T);
+	}
+	if (Xf.Num() > 0)
+	{
+		Roads->AddInstances(Xf, false);
+	}
 }
 
 void ACityRenderer::RebuildOverlay(UCitySimSubsystem* Sub)
@@ -304,6 +351,13 @@ void ACityRenderer::BuildCity(UCitySimSubsystem* Sub)
 	}
 	TintComponent(Citizens, FLinearColor(1.f, 0.45f, 0.05f), this);
 	Citizens->SetCullDistances(/*Start=*/160000, /*End=*/230000);
+
+	// Roads: dark grey boxes stretched along each drawn segment.
+	if (UStaticMesh* Cube = LoadCube())
+	{
+		Roads->SetStaticMesh(Cube);
+	}
+	TintComponent(Roads, FLinearColor(0.09f, 0.09f, 0.1f), this);
 
 	// Overlay tiles: flat planes; colour is set per active overlay in RebuildOverlay().
 	if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))

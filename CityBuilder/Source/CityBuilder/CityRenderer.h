@@ -26,6 +26,7 @@ protected:
 	UPROPERTY(VisibleAnywhere) UHierarchicalInstancedStaticMeshComponent* BuildingsRes = nullptr;
 	UPROPERTY(VisibleAnywhere) UHierarchicalInstancedStaticMeshComponent* BuildingsWork = nullptr;
 	UPROPERTY(VisibleAnywhere) UInstancedStaticMeshComponent* Citizens = nullptr;
+	UPROPERTY(VisibleAnywhere) UInstancedStaticMeshComponent* Roads = nullptr;
 	// Up to 3 tile layers for the active data-map overlay (one per palette colour).
 	UPROPERTY(VisibleAnywhere) UInstancedStaticMeshComponent* Overlay0 = nullptr;
 	UPROPERTY(VisibleAnywhere) UInstancedStaticMeshComponent* Overlay1 = nullptr;
@@ -41,6 +42,7 @@ protected:
 	void BuildCity(UCitySimSubsystem* Sub);
 	void ClearCity();
 	void RebuildOverlay(UCitySimSubsystem* Sub);
+	void RebuildRoads(UCitySimSubsystem* Sub);
 	void RefreshCitizens(UCitySimSubsystem* Sub);
 	void UpdateCitizenPositions(UCitySimSubsystem* Sub);
 	void FillNearTransforms(FSimBridge* Sim, TArray<FTransform>& Out) const;

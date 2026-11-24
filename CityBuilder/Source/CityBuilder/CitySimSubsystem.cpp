@@ -55,6 +55,7 @@ void UCitySimSubsystem::RegisterCoreUI()
 
 	// Register Core's tools; the toolbar is built from this list.
 	Ui->RegisterTool({ TEXT("select"), FText::FromString(TEXT("Select")), NAME_None, FLinearColor(0.45f, 0.45f, 0.5f), 0 });
+	Ui->RegisterTool({ TEXT("road"), FText::FromString(TEXT("Road")), TEXT("Build"), FLinearColor(0.55f, 0.55f, 0.6f), 0 });
 	Ui->RegisterTool({ TEXT("zoneR"), FText::FromString(TEXT("Residential")), TEXT("Zones"), FLinearColor(0.22f, 0.6f, 0.28f), 1 });
 	Ui->RegisterTool({ TEXT("zoneC"), FText::FromString(TEXT("Commercial")),  TEXT("Zones"), FLinearColor(0.22f, 0.4f, 0.78f), 2 });
 	Ui->RegisterTool({ TEXT("zoneI"), FText::FromString(TEXT("Industrial")),  TEXT("Zones"), FLinearColor(0.78f, 0.68f, 0.15f), 3 });
@@ -206,8 +207,12 @@ void UCitySimSubsystem::EnterInGame()
 	Speed = ESimSpeed::Normal;
 	SelectedBuilding = -1;
 	CurrentToolId = FName(TEXT("select"));
+	CurrentOverlayId = FName(TEXT("none"));
 	ZoneGrid.Reset();
 	bZonesDirty = true;
+	RoadSegments.Reset();
+	bHasPendingRoad = false;
+	bRoadsDirty = true;
 	State = EAppState::InGame;
 }
 
@@ -215,6 +220,57 @@ bool UCitySimSubsystem::CurrentToolPaints() const
 {
 	const FUiTool* Tool = Ui ? Ui->FindTool(CurrentToolId) : nullptr;
 	return Tool && Tool->ZoneValue > 0;
+}
+
+void UCitySimSubsystem::ToolClickAt(float XMeters, float YMeters)
+{
+	if (!IsReady())
+	{
+		return;
+	}
+	if (CurrentToolId == FName(TEXT("road")))
+	{
+		RoadClickAt(XMeters, YMeters);
+	}
+	else if (CurrentToolPaints())
+	{
+		PaintZoneAt(XMeters, YMeters);
+	}
+	else
+	{
+		SelectBuildingAt(XMeters, YMeters);
+	}
+}
+
+void UCitySimSubsystem::RoadClickAt(float XMeters, float YMeters)
+{
+	// Snap to a coarse grid so chained segments share endpoints and connect.
+	constexpr float SnapM = 40.f;
+	const FVector2D P(FMath::Clamp(FMath::RoundToFloat(XMeters / SnapM) * SnapM, 0.f, 20000.f),
+	                  FMath::Clamp(FMath::RoundToFloat(YMeters / SnapM) * SnapM, 0.f, 20000.f));
+	if (!bHasPendingRoad)
+	{
+		PendingRoadStart = P;
+		bHasPendingRoad = true;
+		return;
+	}
+	if (!P.Equals(PendingRoadStart))
+	{
+		RoadSegments.Add({ PendingRoadStart, P });
+		bRoadsDirty = true;
+	}
+	PendingRoadStart = P;   // chain from the last node
+}
+
+bool UCitySimSubsystem::GetRoadSegment(int32 Index, FVector2D& OutA, FVector2D& OutB) const
+{
+	if (!RoadSegments.IsValidIndex(Index))
+	{
+		return false;
+	}
+	OutA = RoadSegments[Index].A;
+	OutB = RoadSegments[Index].B;
+	return true;
 }
 
 void UCitySimSubsystem::PaintZoneAt(float XMeters, float YMeters)
@@ -361,8 +417,12 @@ void UCitySimSubsystem::ReturnToMenu()
 	Speed = ESimSpeed::Normal;
 	SelectedBuilding = -1;
 	CurrentToolId = FName(TEXT("select"));
+	CurrentOverlayId = FName(TEXT("none"));
 	ZoneGrid.Reset();
 	bZonesDirty = true;
+	RoadSegments.Reset();
+	bHasPendingRoad = false;
+	bRoadsDirty = true;
 	State = EAppState::Menu;
 }
 
