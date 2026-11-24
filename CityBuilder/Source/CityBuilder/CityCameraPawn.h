@@ -38,6 +38,11 @@ protected:
 	void SpeedFast();
 	void SaveGame();
 	void BackToMenu();
+	void OnRotatePressed();
+	void OnRotateReleased();
+	void OnPanPressed();
+	void OnPanReleased();
+	void RestoreCursorIfIdle();
 
 	// Camera state.
 	float CameraYaw = 0.f;
@@ -51,8 +56,8 @@ protected:
 	float RotSpeedDeg = 90.f;
 	float PanScreensPerSec = 1.3f;
 
-	FVector2D LastMouse = FVector2D::ZeroVector;
-	bool bMouseDrag = false;
+	bool bDragRotate = false;
+	bool bDragPan = false;
 	bool bPainting = false;
 	bool bInputReady = false;
 };

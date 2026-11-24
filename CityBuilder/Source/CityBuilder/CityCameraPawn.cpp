@@ -50,6 +50,55 @@ void ACityCameraPawn::SetupPlayerInputComponent(UInputComponent* InInputComponen
 	InInputComponent->BindKey(EKeys::F5, IE_Pressed, this, &ACityCameraPawn::SaveGame);
 	InInputComponent->BindKey(EKeys::M, IE_Pressed, this, &ACityCameraPawn::BackToMenu);
 	InInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ACityCameraPawn::BackToMenu);
+	// Right mouse = rotate/tilt, middle mouse = pan. Press captures the mouse (relative delta, no
+	// jitter); release restores the free cursor for clicking.
+	InInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ACityCameraPawn::OnRotatePressed);
+	InInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, this, &ACityCameraPawn::OnRotateReleased);
+	InInputComponent->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &ACityCameraPawn::OnPanPressed);
+	InInputComponent->BindKey(EKeys::MiddleMouseButton, IE_Released, this, &ACityCameraPawn::OnPanReleased);
+}
+
+void ACityCameraPawn::OnRotatePressed()
+{
+	bDragRotate = true;
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->SetInputMode(FInputModeGameOnly());   // capture + relative mouse
+	}
+}
+
+void ACityCameraPawn::OnRotateReleased()
+{
+	bDragRotate = false;
+	RestoreCursorIfIdle();
+}
+
+void ACityCameraPawn::OnPanPressed()
+{
+	bDragPan = true;
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void ACityCameraPawn::OnPanReleased()
+{
+	bDragPan = false;
+	RestoreCursorIfIdle();
+}
+
+void ACityCameraPawn::RestoreCursorIfIdle()
+{
+	if (bDragRotate || bDragPan)
+	{
+		return;   // another drag still active
+	}
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->bShowMouseCursor = true;
+		PC->SetInputMode(FInputModeGameAndUI());
+	}
 }
 
 void ACityCameraPawn::ZoomIn()  { TargetArm = FMath::Clamp(TargetArm * 0.85f, MinArm, MaxArm); }
@@ -65,38 +114,25 @@ void ACityCameraPawn::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// Mouse drag: middle = grab-pan the ground, right = rotate + tilt. Cursor is free, so use its delta.
-	float MouseX = 0.f, MouseY = 0.f;
-	const bool bHaveMouse = PC->GetMousePosition(MouseX, MouseY);
-	const FVector2D Mouse(MouseX, MouseY);
-	const bool bMMB = PC->IsInputKeyDown(EKeys::MiddleMouseButton);
-	const bool bRMB = PC->IsInputKeyDown(EKeys::RightMouseButton);
-	if ((bMMB || bRMB) && bHaveMouse)
+	// Mouse drag using the captured relative delta (capture is toggled on RMB/MMB press/release).
+	if (bDragRotate || bDragPan)
 	{
-		if (bMouseDrag)   // skip the first frame so there's no jump
+		float DX = 0.f, DY = 0.f;
+		PC->GetInputMouseDelta(DX, DY);
+		if (bDragRotate)
 		{
-			const FVector2D Delta = Mouse - LastMouse;
-			if (bRMB)
-			{
-				CameraYaw += Delta.X * 0.35f;
-				CameraPitch = FMath::Clamp(CameraPitch - Delta.Y * 0.3f, MinPitch, MaxPitch);
-			}
-			else
-			{
-				const FRotator YawRot(0.f, CameraYaw, 0.f);
-				const FVector F = YawRot.RotateVector(FVector::ForwardVector);
-				const FVector R = YawRot.RotateVector(FVector::RightVector);
-				const float K = CurrentArm * 0.0022f;   // world uu per pixel, scales with zoom
-				AddActorWorldOffset(-(R * Delta.X + F * Delta.Y) * K, false);
-			}
+			CameraYaw += DX * 3.0f;
+			CameraPitch = FMath::Clamp(CameraPitch + DY * 3.0f, MinPitch, MaxPitch);
 		}
-		bMouseDrag = true;
+		else   // pan the ground; scales with zoom
+		{
+			const FRotator YawRot(0.f, CameraYaw, 0.f);
+			const FVector F = YawRot.RotateVector(FVector::ForwardVector);
+			const FVector R = YawRot.RotateVector(FVector::RightVector);
+			const float K = CurrentArm * 0.02f;
+			AddActorWorldOffset(-(R * DX + F * DY) * K, false);
+		}
 	}
-	else
-	{
-		bMouseDrag = false;
-	}
-	LastMouse = Mouse;
 
 	// Keyboard rotate.
 	if (PC->IsInputKeyDown(EKeys::Q)) { CameraYaw -= RotSpeedDeg * DeltaSeconds; }
