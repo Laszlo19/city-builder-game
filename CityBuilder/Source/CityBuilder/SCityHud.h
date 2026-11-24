@@ -25,5 +25,5 @@ private:
 
 	FText GetStatsText() const;
 	TSharedRef<SWidget> MakeSpeedButton(const FString& Label, const FString& SpeedId);
-	TSharedRef<SWidget> MakeToolButton(const FString& Label, const FString& ToolId, const FLinearColor& Accent);
+	TSharedRef<SWidget> MakeToolButton(const FText& Label, FName ToolId, const FLinearColor& Accent);
 };

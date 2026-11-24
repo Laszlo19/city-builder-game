@@ -51,29 +51,20 @@ void UCitySimSubsystem::RegisterCoreUI()
 	{
 		return FText::FromString(GetSpeed() == ESimSpeed::Paused ? TEXT("paused") : GetSpeed() == ESimSpeed::Fast ? TEXT("fast") : TEXT("normal"));
 	});
-	Ui->BindValue(TEXT("Core.tool.currentId"), [this]
-	{
-		switch (GetTool())
-		{
-		case ETool::ZoneResidential: return FText::FromString(TEXT("zoneR"));
-		case ETool::ZoneCommercial:  return FText::FromString(TEXT("zoneC"));
-		case ETool::ZoneIndustrial:  return FText::FromString(TEXT("zoneI"));
-		default:                     return FText::FromString(TEXT("select"));
-		}
-	});
+	Ui->BindValue(TEXT("Core.tool.currentId"), [this] { return FText::FromName(CurrentToolId); });
+
+	// Register Core's tools; the toolbar is built from this list.
+	Ui->RegisterTool({ TEXT("select"), FText::FromString(TEXT("Select")), NAME_None, FLinearColor(0.45f, 0.45f, 0.5f), 0 });
+	Ui->RegisterTool({ TEXT("zoneR"), FText::FromString(TEXT("Residential")), TEXT("Zones"), FLinearColor(0.22f, 0.6f, 0.28f), 1 });
+	Ui->RegisterTool({ TEXT("zoneC"), FText::FromString(TEXT("Commercial")),  TEXT("Zones"), FLinearColor(0.22f, 0.4f, 0.78f), 2 });
+	Ui->RegisterTool({ TEXT("zoneI"), FText::FromString(TEXT("Industrial")),  TEXT("Zones"), FLinearColor(0.78f, 0.68f, 0.15f), 3 });
 
 	// Commands (sent by the UI). Argument is a small string id where one is needed.
 	Ui->BindCommand(TEXT("Core.time.setSpeed"), [this](const FString& A)
 	{
 		SetSpeed(A == TEXT("paused") ? ESimSpeed::Paused : A == TEXT("fast") ? ESimSpeed::Fast : ESimSpeed::Normal);
 	});
-	Ui->BindCommand(TEXT("Core.tool.set"), [this](const FString& A)
-	{
-		if (A == TEXT("zoneR"))      { SetTool(ETool::ZoneResidential); }
-		else if (A == TEXT("zoneC")) { SetTool(ETool::ZoneCommercial); }
-		else if (A == TEXT("zoneI")) { SetTool(ETool::ZoneIndustrial); }
-		else                         { SetTool(ETool::Select); }
-	});
+	Ui->BindCommand(TEXT("Core.tool.set"), [this](const FString& A) { SetToolId(FName(*A)); });
 	Ui->BindCommand(TEXT("Core.app.save"),    [this](const FString&) { SaveCity(); });
 	Ui->BindCommand(TEXT("Core.app.menu"),    [this](const FString&) { ReturnToMenu(); });
 	Ui->BindCommand(TEXT("Core.app.newCity"), [this](const FString&) { NewCity(); });
@@ -166,15 +157,23 @@ void UCitySimSubsystem::EnterInGame()
 {
 	Speed = ESimSpeed::Normal;
 	SelectedBuilding = -1;
-	CurrentTool = ETool::Select;
+	CurrentToolId = FName(TEXT("select"));
 	ZoneGrid.Reset();
 	bZonesDirty = true;
 	State = EAppState::InGame;
 }
 
+bool UCitySimSubsystem::CurrentToolPaints() const
+{
+	const FUiTool* Tool = Ui ? Ui->FindTool(CurrentToolId) : nullptr;
+	return Tool && Tool->ZoneValue > 0;
+}
+
 void UCitySimSubsystem::PaintZoneAt(float XMeters, float YMeters)
 {
-	if (State != EAppState::InGame || CurrentTool == ETool::Select)
+	const FUiTool* Tool = Ui ? Ui->FindTool(CurrentToolId) : nullptr;
+	const uint8 Value = (Tool && Tool->ZoneValue > 0) ? static_cast<uint8>(Tool->ZoneValue) : 0;
+	if (State != EAppState::InGame || Value == 0)
 	{
 		return;
 	}
@@ -189,7 +188,6 @@ void UCitySimSubsystem::PaintZoneAt(float XMeters, float YMeters)
 	{
 		return;
 	}
-	const uint8 Value = static_cast<uint8>(CurrentTool);
 	const int32 Index = CellY * ZoneSide + CellX;
 	if (ZoneGrid[Index] != Value)
 	{
@@ -314,7 +312,7 @@ void UCitySimSubsystem::ReturnToMenu()
 	Bridge.Reset();
 	Speed = ESimSpeed::Normal;
 	SelectedBuilding = -1;
-	CurrentTool = ETool::Select;
+	CurrentToolId = FName(TEXT("select"));
 	ZoneGrid.Reset();
 	bZonesDirty = true;
 	State = EAppState::Menu;

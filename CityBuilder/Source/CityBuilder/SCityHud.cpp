@@ -29,6 +29,30 @@ void SCityHud::Construct(const FArguments& InArgs)
 	// Only the bar and buttons are hit-testable; the rest of the screen passes input to the game.
 	SetVisibility(EVisibility::SelfHitTestInvisible);
 
+	// Build the toolbar from the registered tools, inserting a label when the category changes.
+	TSharedRef<SHorizontalBox> ToolBar = SNew(SHorizontalBox);
+	if (const UCitySimSubsystem* S = Sim.Get())
+	{
+		FName LastCategory = NAME_None;
+		for (const FUiTool& Tool : S->UI().Tools())
+		{
+			if (!Tool.Category.IsNone() && Tool.Category != LastCategory)
+			{
+				ToolBar->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(14.f, 0.f, 4.f, 0.f)
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(Tool.Category.ToString() + TEXT(":")))
+					.ColorAndOpacity(FLinearColor(0.7f, 0.7f, 0.7f))
+				];
+				LastCategory = Tool.Category;
+			}
+			ToolBar->AddSlot().AutoWidth().Padding(3.f, 0.f)
+			[
+				MakeToolButton(Tool.Label, Tool.Id, Tool.Accent)
+			];
+		}
+	}
+
 	ChildSlot
 	.VAlign(VAlign_Bottom)
 	.HAlign(HAlign_Fill)
@@ -53,20 +77,10 @@ void SCityHud::Construct(const FArguments& InArgs)
 					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 13))
 				]
 
-				// Middle: build tools, with a Zones section.
+				// Middle: build tools, built from the UI tool registry.
 				+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Center).VAlign(VAlign_Center)
 				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)
-					[ MakeToolButton(TEXT("Select"), TEXT("select"), FLinearColor(0.45f, 0.45f, 0.5f)) ]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14.f, 0.f, 4.f, 0.f)
-					[ SNew(STextBlock).Text(FText::FromString(TEXT("Zones:"))).ColorAndOpacity(FLinearColor(0.7f, 0.7f, 0.7f)) ]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)
-					[ MakeToolButton(TEXT("Residential"), TEXT("zoneR"), FLinearColor(0.22f, 0.6f, 0.28f)) ]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)
-					[ MakeToolButton(TEXT("Commercial"), TEXT("zoneC"), FLinearColor(0.22f, 0.4f, 0.78f)) ]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)
-					[ MakeToolButton(TEXT("Industrial"), TEXT("zoneI"), FLinearColor(0.78f, 0.68f, 0.15f)) ]
+					ToolBar
 				]
 
 				// Right: speed controls.
@@ -98,18 +112,19 @@ TSharedRef<SWidget> SCityHud::MakeSpeedButton(const FString& Label, const FStrin
 		];
 }
 
-TSharedRef<SWidget> SCityHud::MakeToolButton(const FString& Label, const FString& ToolId, const FLinearColor& Accent)
+TSharedRef<SWidget> SCityHud::MakeToolButton(const FText& Label, FName ToolId, const FLinearColor& Accent)
 {
+	const FString Id = ToolId.ToString();
 	return SNew(SButton)
 		.ContentPadding(FMargin(12.f, 6.f))
-		.ButtonColorAndOpacity_Lambda([this, ToolId, Accent]() -> FSlateColor
+		.ButtonColorAndOpacity_Lambda([this, Id, Accent]() -> FSlateColor
 		{
-			const bool bActive = Read(TEXT("Core.tool.currentId")).ToString() == ToolId;
+			const bool bActive = Read(TEXT("Core.tool.currentId")).ToString() == Id;
 			return bActive ? FSlateColor(Accent) : FSlateColor(FLinearColor(0.22f, 0.22f, 0.25f));
 		})
-		.OnClicked_Lambda([this, ToolId]() -> FReply { Send(TEXT("Core.tool.set"), ToolId); return FReply::Handled(); })
+		.OnClicked_Lambda([this, Id]() -> FReply { Send(TEXT("Core.tool.set"), Id); return FReply::Handled(); })
 		[
-			SNew(STextBlock).Text(FText::FromString(Label)).ColorAndOpacity(FLinearColor::White)
+			SNew(STextBlock).Text(Label).ColorAndOpacity(FLinearColor::White)
 		];
 }
 

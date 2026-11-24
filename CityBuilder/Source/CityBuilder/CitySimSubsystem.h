@@ -23,15 +23,6 @@ enum class EAppState : uint8
 	InGame
 };
 
-// Active build tool. The numeric values double as zone-grid cell values (Select = 0 = unzoned).
-enum class ETool : uint8
-{
-	Select = 0,
-	ZoneResidential = 1,
-	ZoneCommercial = 2,
-	ZoneIndustrial = 3
-};
-
 // Owns the single authoritative SimCore simulation for a game world and drives the app flow:
 // main menu -> (New City / Load City) -> running city. Generation and load run off the game thread
 // so the UI never freezes. Shows the main menu and the in-game HUD.
@@ -65,9 +56,10 @@ public:
 	void SelectBuildingAt(float XMeters, float YMeters);
 	int32 GetSelectedBuilding() const { return SelectedBuilding; }
 
-	// Tools + zoning.
-	ETool GetTool() const { return CurrentTool; }
-	void SetTool(ETool InTool) { CurrentTool = InTool; }
+	// Tools + zoning. Tools are registered in the UI framework; the active one is a string id.
+	FName GetToolId() const { return CurrentToolId; }
+	void SetToolId(FName Id) { CurrentToolId = Id; }
+	bool CurrentToolPaints() const;                     // true if the active tool paints a zone
 	void PaintZoneAt(float XMeters, float YMeters);     // sets the cell under the point to the tool's zone
 	static constexpr int32 ZoneSide = 200;              // 200 cells across the 20 km map -> 100 m cells
 	static float ZoneCellMeters() { return 20000.f / float(ZoneSide); }
@@ -103,8 +95,8 @@ private:
 	TSharedPtr<SWidget> Inspector;
 	int32 SelectedBuilding = -1;
 
-	ETool CurrentTool = ETool::Select;
-	TArray<uint8> ZoneGrid;        // ZoneSide*ZoneSide, 0 = unzoned, else ETool value
+	FName CurrentToolId = FName(TEXT("select"));
+	TArray<uint8> ZoneGrid;        // ZoneSide*ZoneSide, 0 = unzoned, else the tool's ZoneValue
 	bool bZonesDirty = false;
 
 	EAppState State = EAppState::Menu;
