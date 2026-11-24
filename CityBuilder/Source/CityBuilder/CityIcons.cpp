@@ -58,3 +58,10 @@ const FSlateBrush* CityCircleBrush()
 	static FSlateRoundedBoxBrush Brush(FLinearColor::White, 23.f, FVector2D(46.f, 46.f));
 	return &Brush;
 }
+
+const FSlateBrush* CityPillBrush()
+{
+	// White, modest corner radius; the owning border tints it (dark) and stretches it to size.
+	static FSlateRoundedBoxBrush Brush(FLinearColor::White, 7.f, FVector2D(120.f, 30.f));
+	return &Brush;
+}

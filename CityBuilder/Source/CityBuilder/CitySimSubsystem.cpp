@@ -4,6 +4,8 @@
 #include "SCityHud.h"
 #include "SCityMenu.h"
 #include "SCityInspector.h"
+#include "CityMenuWidget.h"
+#include "Blueprint/UserWidget.h"
 #include "Async/Async.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -53,6 +55,7 @@ void UCitySimSubsystem::RegisterCoreUI()
 		return FText::FromString(GetSpeed() == ESimSpeed::Paused ? TEXT("paused") : GetSpeed() == ESimSpeed::Fast ? TEXT("fast") : TEXT("normal"));
 	});
 	Ui->BindValue(TEXT("Core.tool.currentId"), [this] { return FText::FromName(CurrentToolId); });
+	Ui->BindValue(TEXT("Core.city.name"), [this] { return FText::FromString(TEXT("New City")); });   // placeholder until named cities exist
 
 	// Register Core's tools; the toolbar is built from this list. The IconPath is a repo-relative PNG
 	// following the module convention: drop that file in and the round button shows it, else a
@@ -134,6 +137,11 @@ void UCitySimSubsystem::Deinitialize()
 		if (Menu.IsValid())      { GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef()); }
 		if (Inspector.IsValid()) { GEngine->GameViewport->RemoveViewportWidgetContent(Inspector.ToSharedRef()); }
 	}
+	if (MenuWidget)
+	{
+		MenuWidget->RemoveFromParent();
+		MenuWidget = nullptr;
+	}
 	Hud.Reset();
 	Menu.Reset();
 	Inspector.Reset();
@@ -179,7 +187,23 @@ void UCitySimSubsystem::EnsureWidgets()
 		GEngine->GameViewport->AddViewportWidgetContent(W, 10);
 		Hud = W;
 	}
-	if (!Menu.IsValid())
+	// Prefer the UMG menu (a Widget Blueprint designed in-editor); fall back to the Slate menu when
+	// the Blueprint doesn't exist yet, so the game always has a working menu.
+	if (!MenuWidget && !Menu.IsValid() && !bTriedUmgMenu)
+	{
+		bTriedUmgMenu = true;
+		TSoftClassPtr<UCityMenuWidget> MenuClass(FSoftObjectPath(TEXT("/Game/UI/WBP_CityMenu.WBP_CityMenu_C")));
+		if (UClass* Cls = MenuClass.LoadSynchronous())
+		{
+			if (UCityMenuWidget* W = CreateWidget<UCityMenuWidget>(GetWorld(), Cls))
+			{
+				W->SetSim(this);
+				W->AddToViewport(20);
+				MenuWidget = W;
+			}
+		}
+	}
+	if (!MenuWidget && !Menu.IsValid())
 	{
 		TSharedRef<SCityMenu> M = SNew(SCityMenu).Sim(this);
 		GEngine->GameViewport->AddViewportWidgetContent(M, 20);
@@ -437,8 +461,12 @@ void UCitySimSubsystem::Tick(float DeltaTime)
 
 	EnsureWidgets();
 
-	// Toggle menu vs HUD by state.
-	if (Menu.IsValid())
+	// Toggle menu vs HUD by state (UMG menu if present, else the Slate fallback).
+	if (MenuWidget)
+	{
+		MenuWidget->SetVisibility(State == EAppState::InGame ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
+	else if (Menu.IsValid())
 	{
 		Menu->SetVisibility(State == EAppState::InGame ? EVisibility::Collapsed : EVisibility::Visible);
 	}

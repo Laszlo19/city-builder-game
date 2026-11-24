@@ -8,6 +8,8 @@
 #include "CityIcons.h"
 #include "CitySimSubsystem.generated.h"
 
+class UUserWidget;
+
 // Simulation speed selected from the HUD.
 enum class ESimSpeed : uint8
 {
@@ -116,8 +118,14 @@ private:
 	TUniquePtr<FUiFramework> Ui;
 	TUniquePtr<FCityIconCache> IconCache;
 	TSharedPtr<SWidget> Hud;
-	TSharedPtr<SWidget> Menu;
+	TSharedPtr<SWidget> Menu;              // Slate fallback menu (used until WBP_CityMenu exists)
 	TSharedPtr<SWidget> Inspector;
+
+	// UMG main menu (preferred): a Widget Blueprint deriving from UCityMenuWidget at
+	// /Game/UI/WBP_CityMenu. Loaded if present; otherwise the Slate Menu above is used.
+	UPROPERTY()
+	TObjectPtr<UUserWidget> MenuWidget = nullptr;
+	bool bTriedUmgMenu = false;
 	int32 SelectedBuilding = -1;
 
 	void RoadClickAt(float XMeters, float YMeters);

@@ -32,3 +32,7 @@ private:
 // A shared white circle brush (a rounded box with a radius of half its size). Tint it per button via
 // the owning border's BorderBackgroundColor to get CS-style round icon buttons.
 const FSlateBrush* CityCircleBrush();
+
+// A shared white rounded-pill brush (small corner radius). Tint via BorderBackgroundColor for the
+// CS-style dark readout pills (population, buildings, city name, ...) on the bottom bar.
+const FSlateBrush* CityPillBrush();

@@ -24,8 +24,6 @@ private:
 	FText Read(FName Name) const;
 	void Send(FName Name, const FString& Arg = FString()) const;
 
-	FText GetStatsText() const;
-
 	// A CS-style round icon button. Loads the icon at IconPath (module convention) or draws Fallback
 	// text; tints the circle with Accent when IsActive() is true. OnClick fires the command.
 	TSharedRef<SWidget> MakeIconButton(const FString& IconPath, const FText& Tooltip, const FString& Fallback,
@@ -34,4 +32,7 @@ private:
 	TSharedRef<SWidget> MakeSpeedButton(const FString& IconPath, const FText& Tooltip, const FString& Fallback, const FString& SpeedId);
 	TSharedRef<SWidget> MakeToolButton(const FUiTool& Tool);
 	TSharedRef<SWidget> MakeOverlayButton(const FUiOverlay& Overlay);
+
+	// A CS-style dark readout pill: a small accent dot, a dim caption, and a live value binding.
+	TSharedRef<SWidget> MakeStatPill(const FText& Caption, FName ValueBinding, const FLinearColor& Accent);
 };
