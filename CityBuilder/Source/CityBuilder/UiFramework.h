@@ -17,6 +17,16 @@ struct FUiTool
 	int32 ZoneValue = 0;                                     // >0: paints this zone-grid value
 };
 
+// A data-map overlay (info view). Category(cell) returns 0 (no tile) or 1..Palette.Num(); the renderer
+// draws a tile in Palette[category-1]. An empty palette means "no overlay" (e.g. the None entry).
+struct FUiOverlay
+{
+	FName Id;
+	FText Label;
+	TArray<FLinearColor> Palette;
+	TFunction<int32(int32 CellX, int32 CellY)> Category;
+};
+
 // One section of the building inspector. Build() fills Title/Body for the current selection and returns
 // true if the section applies (false to skip). Modules register one per behavior they contribute.
 struct FInspectorSection
@@ -68,9 +78,19 @@ public:
 	void RegisterInspectorSection(FName Id, TFunction<bool(FText&, FText&)> Fn) { Sections.Add({ Id, MoveTemp(Fn) }); }
 	const TArray<FInspectorSection>& InspectorSections() const { return Sections; }
 
+	// Data-map overlays (info views).
+	void RegisterOverlay(const FUiOverlay& Overlay) { OverlayList.Add(Overlay); }
+	const TArray<FUiOverlay>& Overlays() const { return OverlayList; }
+	const FUiOverlay* FindOverlay(FName Id) const
+	{
+		for (const FUiOverlay& O : OverlayList) { if (O.Id == Id) { return &O; } }
+		return nullptr;
+	}
+
 private:
 	TMap<FName, FValueFn> Values;
 	TMap<FName, FCommandFn> Commands;
 	TArray<FUiTool> ToolList;
 	TArray<FInspectorSection> Sections;
+	TArray<FUiOverlay> OverlayList;
 };

@@ -51,6 +51,22 @@ void SCityHud::Construct(const FArguments& InArgs)
 				MakeToolButton(Tool.Label, Tool.Id, Tool.Accent)
 			];
 		}
+
+		// Overlay (info view) toggles after the tools.
+		if (S->UI().Overlays().Num() > 0)
+		{
+			ToolBar->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(18.f, 0.f, 4.f, 0.f)
+			[
+				SNew(STextBlock).Text(FText::FromString(TEXT("View:"))).ColorAndOpacity(FLinearColor(0.7f, 0.7f, 0.7f))
+			];
+			for (const FUiOverlay& Overlay : S->UI().Overlays())
+			{
+				ToolBar->AddSlot().AutoWidth().Padding(3.f, 0.f)
+				[
+					MakeOverlayButton(Overlay.Label, Overlay.Id)
+				];
+			}
+		}
 	}
 
 	ChildSlot
@@ -123,6 +139,22 @@ TSharedRef<SWidget> SCityHud::MakeToolButton(const FText& Label, FName ToolId, c
 			return bActive ? FSlateColor(Accent) : FSlateColor(FLinearColor(0.22f, 0.22f, 0.25f));
 		})
 		.OnClicked_Lambda([this, Id]() -> FReply { Send(TEXT("Core.tool.set"), Id); return FReply::Handled(); })
+		[
+			SNew(STextBlock).Text(Label).ColorAndOpacity(FLinearColor::White)
+		];
+}
+
+TSharedRef<SWidget> SCityHud::MakeOverlayButton(const FText& Label, FName OverlayId)
+{
+	const FString Id = OverlayId.ToString();
+	return SNew(SButton)
+		.ContentPadding(FMargin(10.f, 6.f))
+		.ButtonColorAndOpacity_Lambda([this, Id]() -> FSlateColor
+		{
+			const bool bActive = Read(TEXT("Core.overlay.currentId")).ToString() == Id;
+			return bActive ? FSlateColor(FLinearColor(0.4f, 0.5f, 0.7f)) : FSlateColor(FLinearColor(0.22f, 0.22f, 0.25f));
+		})
+		.OnClicked_Lambda([this, Id]() -> FReply { Send(TEXT("Core.overlay.set"), Id); return FReply::Handled(); })
 		[
 			SNew(STextBlock).Text(Label).ColorAndOpacity(FLinearColor::White)
 		];

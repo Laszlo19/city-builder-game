@@ -58,12 +58,16 @@ public:
 
 	// Tools + zoning. Tools are registered in the UI framework; the active one is a string id.
 	FName GetToolId() const { return CurrentToolId; }
-	void SetToolId(FName Id) { CurrentToolId = Id; }
+	void SetToolId(FName Id) { CurrentToolId = Id; if (CurrentToolPaints()) { SetOverlayId(FName(TEXT("zones"))); } }
 	bool CurrentToolPaints() const;                     // true if the active tool paints a zone
 	void PaintZoneAt(float XMeters, float YMeters);     // sets the cell under the point to the tool's zone
 	static constexpr int32 ZoneSide = 200;              // 200 cells across the 20 km map -> 100 m cells
 	static float ZoneCellMeters() { return 20000.f / float(ZoneSide); }
 	uint8 ZoneAt(int32 CellX, int32 CellY) const;
+
+	// Data-map overlay (info view) currently shown. Renders via the renderer; see RegisterCoreUI.
+	FName GetOverlayId() const { return CurrentOverlayId; }
+	void SetOverlayId(FName Id) { CurrentOverlayId = Id; bZonesDirty = true; }
 	bool ConsumeZonesDirty() { const bool b = bZonesDirty; bZonesDirty = false; return b; }
 
 	// Speed control (HUD buttons / keys).
@@ -96,8 +100,9 @@ private:
 	int32 SelectedBuilding = -1;
 
 	FName CurrentToolId = FName(TEXT("select"));
+	FName CurrentOverlayId = FName(TEXT("none"));
 	TArray<uint8> ZoneGrid;        // ZoneSide*ZoneSide, 0 = unzoned, else the tool's ZoneValue
-	bool bZonesDirty = false;
+	bool bZonesDirty = false;      // overlay/zone data changed -> renderer rebuilds overlay tiles
 
 	EAppState State = EAppState::Menu;
 	EAppState LastAppliedState = EAppState::Loading;   // force the first ApplyInputMode

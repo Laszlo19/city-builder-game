@@ -109,6 +109,15 @@ void UCitySimSubsystem::RegisterCoreUI()
 		Body = FText::FromString(FString::Printf(TEXT("Painted zone here: %s"), Name));
 		return true;
 	});
+
+	// Data-map overlays (info views). None draws nothing; Zones colours each cell by its painted zone.
+	Ui->RegisterOverlay({ TEXT("none"), FText::FromString(TEXT("None")), {}, [](int32, int32) { return 0; } });
+	Ui->RegisterOverlay({ TEXT("zones"), FText::FromString(TEXT("Zones")),
+		{ FLinearColor(0.22f, 0.6f, 0.28f), FLinearColor(0.22f, 0.4f, 0.78f), FLinearColor(0.78f, 0.68f, 0.15f) },
+		[this](int32 CellX, int32 CellY) { return static_cast<int32>(ZoneAt(CellX, CellY)); } });
+
+	Ui->BindValue(TEXT("Core.overlay.currentId"), [this] { return FText::FromName(CurrentOverlayId); });
+	Ui->BindCommand(TEXT("Core.overlay.set"), [this](const FString& A) { SetOverlayId(FName(*A)); });
 }
 
 void UCitySimSubsystem::Deinitialize()
