@@ -9,8 +9,8 @@ class UCameraComponent;
 
 // Cities-Skylines-style camera: a focus point on the ground with a spring-arm camera above it. The
 // cursor stays visible, so left-click selects/interacts (and the HUD is clickable). Pan with WASD /
-// arrows, rotate + tilt by dragging the middle mouse (Q/E also rotate), zoom with the wheel. Pan and
-// rotate speed scale sensibly; 1 m = 100 uu and the focus starts at the map centre (world origin).
+// arrows or by dragging the middle mouse (grab-pan), rotate + tilt by dragging the right mouse (Q/E
+// also rotate), zoom with the wheel. 1 m = 100 uu and the focus starts at the map centre (world origin).
 UCLASS()
 class CITYBUILDER_API ACityCameraPawn : public APawn
 {
@@ -52,7 +52,7 @@ protected:
 	float PanScreensPerSec = 1.3f;
 
 	FVector2D LastMouse = FVector2D::ZeroVector;
-	bool bRotating = false;
+	bool bMouseDrag = false;
 	bool bPainting = false;
 	bool bInputReady = false;
 };

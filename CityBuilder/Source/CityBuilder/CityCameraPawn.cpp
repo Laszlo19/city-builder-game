@@ -20,8 +20,7 @@ ACityCameraPawn::ACityCameraPawn()
 	SpringArm->TargetArmLength = CurrentArm;
 	SpringArm->bDoCollisionTest = false;
 	SpringArm->SetRelativeRotation(FRotator(CameraPitch, 0.f, 0.f));
-	SpringArm->bEnableCameraLag = true;
-	SpringArm->CameraLagSpeed = 12.f;
+	SpringArm->bEnableCameraLag = false;   // lag made rotation jitter
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
@@ -66,23 +65,36 @@ void ACityCameraPawn::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// Rotate + tilt by dragging the middle mouse (uses cursor movement, since the cursor is free).
+	// Mouse drag: middle = grab-pan the ground, right = rotate + tilt. Cursor is free, so use its delta.
 	float MouseX = 0.f, MouseY = 0.f;
 	const bool bHaveMouse = PC->GetMousePosition(MouseX, MouseY);
 	const FVector2D Mouse(MouseX, MouseY);
-	if (PC->IsInputKeyDown(EKeys::MiddleMouseButton) && bHaveMouse)
+	const bool bMMB = PC->IsInputKeyDown(EKeys::MiddleMouseButton);
+	const bool bRMB = PC->IsInputKeyDown(EKeys::RightMouseButton);
+	if ((bMMB || bRMB) && bHaveMouse)
 	{
-		if (bRotating)
+		if (bMouseDrag)   // skip the first frame so there's no jump
 		{
 			const FVector2D Delta = Mouse - LastMouse;
-			CameraYaw += Delta.X * 0.4f;
-			CameraPitch = FMath::Clamp(CameraPitch - Delta.Y * 0.3f, MinPitch, MaxPitch);
+			if (bRMB)
+			{
+				CameraYaw += Delta.X * 0.35f;
+				CameraPitch = FMath::Clamp(CameraPitch - Delta.Y * 0.3f, MinPitch, MaxPitch);
+			}
+			else
+			{
+				const FRotator YawRot(0.f, CameraYaw, 0.f);
+				const FVector F = YawRot.RotateVector(FVector::ForwardVector);
+				const FVector R = YawRot.RotateVector(FVector::RightVector);
+				const float K = CurrentArm * 0.0022f;   // world uu per pixel, scales with zoom
+				AddActorWorldOffset(-(R * Delta.X + F * Delta.Y) * K, false);
+			}
 		}
-		bRotating = true;
+		bMouseDrag = true;
 	}
 	else
 	{
-		bRotating = false;
+		bMouseDrag = false;
 	}
 	LastMouse = Mouse;
 

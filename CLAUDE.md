@@ -220,6 +220,37 @@ Rules:
 - Hot reload of language files while the game runs.
 - No hardcoded user-facing text anywhere in code.
 
+## 6b. UI framework
+
+**UI is a first-class focus of this project, not an afterthought** — design and polish it as much as the
+simulation. Research how **Cities: Skylines 1 and 2** build their UI (toolbars, info views, the building
+inspector, notifications, the road tool) before designing ours; note findings in `docs/research/ui.md`.
+
+Two UIs, one framework:
+- **Player UI: UMG + Common UI** (both ship with Unreal) — toolbars, panels, inspector, menus.
+- **Debug UI: Dear ImGui** (a free Unreal ImGui plugin in `Plugins/`; state size and location before
+  installing, section 8b). Never shipped in player builds.
+
+The UI framework is **core**, and every module — **SimCore included** — hooks into it:
+- **The UI owns no game data.** Widgets read **named bindings** (`Module.path`, e.g. `Core.sim.population`,
+  `Core.time.day`, `Economy.treasury.balance`) and send **named commands** (`Core.time.setSpeed`,
+  `Roads.tool.activate`). SimCore's data and actions are surfaced as bindings/commands through the bridge,
+  so the UI reads and drives the simulation generically (the same commands saves and future co-op use).
+- **Modules declare their UI in the manifest** (`provides`): `tabs`/`tools` (build menu), `panels` (windows,
+  inspector sections, HUD widgets), `overlays` (data-map layers), `notifications`. A module adds UI without
+  the core knowing about it, and never by replacing the core UI (the CS2-at-launch lesson).
+- **Panels are data** (`schemas/panel.schema.json`): a fixed set of widgets (text, stat, bar, graph, list,
+  table, toggle, slider, button, tool-grid) the core draws consistently; Lua only for unusual cases.
+- **Inspector = one section per behavior.** Selecting a building shows a section from each behavior/module it
+  has; each module explains its own part in plain language (the "transparent economy" pillar).
+
+**Debug tools are a module** (`Modules/Debug`, `debugOnly: true`) that hooks into the main game UI like any
+other module: sim stats, time controls, citizen inspector + follow, module list, cheats. The current
+prototype's hand-written HUD/stat/speed/inspector widgets are to move here, driven by the framework.
+`validate.py --player-build` checks the game loads without it.
+
+Text always goes through localization keys (section 6).
+
 ## 7. Repository layout (target)
 
 ```
@@ -253,6 +284,7 @@ python tools/validate.py --core-only      # zero-module boot test (data side)
 python tools/validate.py --disable Crime  # simulate removing a module
 python tools/validate.py --skip-assets    # while meshes/icons don't exist yet
 python tools/validate.py --strict         # warnings fail too
+python tools/validate.py --player-build   # without debugOnly modules (Debug)
 ```
 
 SimCore (run from `SimCore/`, always Release for benchmarks):
@@ -337,6 +369,12 @@ visuals, basic UI) and the game stays runnable after every step. Never write lar
 
 ## 10. Working rules for Claude
 
+- **Research Cities: Skylines first — before building anything.** Before you design or implement *any*
+  feature or system (camera, UI, roads, zoning, traffic, economy, water, save files, notifications…), first
+  study how **Cities: Skylines 1 and 2** did it (and, where useful, SimCity, Factorio, RimWorld, Workers &
+  Resources, Transport Fever). Public sources only — dev diaries, wikis, modding docs, modders' write-ups,
+  GDC talks; never decompile their games or copy code/assets. Write a short note in `docs/research/<system>.md`
+  (what they do, what went wrong, takeaways for us, sources), then build. Learn ideas, not implementations.
 - **Keep SimCore free of module concepts.** If you're about to write "police", "power" or "tax" in SimCore, stop:
   it belongs in a module, exposed through a generic service. If a module seems to need a new core service, propose it
   and explain why it is generic before adding it.
@@ -375,5 +413,7 @@ visuals, basic UI) and the game stays runnable after every step. Never write lar
 | Tourists | real visitor entities | consistent with "no fake population" |
 | Platforms | Windows, macOS, Linux; no consoles | solo dev; certification, devkits, controller UI |
 | Version control | git + LFS on GitHub (free tier) | backups, safe AI-driven changes |
+| UI | first-class focus; one framework, every module (incl SimCore) hooks in via named bindings/commands; panels are data; UMG/Common UI player + ImGui debug; debug is a module | learn from CS2's weak, unmoddable launch UI |
+| Research | study Cities: Skylines (and peers) before designing any system | learn from their wins and mistakes |
 | Hardware targets | min i5-8400/16 GB, rec i9-10850K/32 GB (GPUs TBD) | the developer's own two PCs |
 | Asset budgets | per-category limits, checked by the validator | rendering, not simulation, is the main risk |
