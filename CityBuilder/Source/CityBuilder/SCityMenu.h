@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
+#include "Styling/SlateTypes.h"
 
 class UCitySimSubsystem;
 
@@ -19,6 +20,7 @@ public:
 
 private:
 	TWeakObjectPtr<UCitySimSubsystem> Sim;
+	FButtonStyle MenuButtonStyle;        // rounded CS-style menu button (built in Construct)
 
 	bool IsBusy() const;                 // generating/loading
 	EVisibility ButtonsVisibility() const;

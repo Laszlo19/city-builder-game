@@ -11,3 +11,7 @@ DerivedDataCache/
 __pycache__/
 # Original handoff bundle (its contents are extracted into the repo)
 citybuilder-modules.zip
+# Third-party reference art drop (e.g. extracted game assets) — never committed/shipped (copyright).
+# Our own icons live under each module's ui/ folder; see Modules/Core/ui/README.md.
+image assets/
+Icons/

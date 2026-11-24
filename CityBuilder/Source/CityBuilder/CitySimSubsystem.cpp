@@ -28,6 +28,7 @@ void UCitySimSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	Ui = MakeUnique<FUiFramework>();
+	IconCache = MakeUnique<FCityIconCache>();
 	RegisterCoreUI();
 }
 
@@ -53,12 +54,14 @@ void UCitySimSubsystem::RegisterCoreUI()
 	});
 	Ui->BindValue(TEXT("Core.tool.currentId"), [this] { return FText::FromName(CurrentToolId); });
 
-	// Register Core's tools; the toolbar is built from this list.
-	Ui->RegisterTool({ TEXT("select"), FText::FromString(TEXT("Select")), NAME_None, FLinearColor(0.45f, 0.45f, 0.5f), 0 });
-	Ui->RegisterTool({ TEXT("road"), FText::FromString(TEXT("Road")), TEXT("Build"), FLinearColor(0.55f, 0.55f, 0.6f), 0 });
-	Ui->RegisterTool({ TEXT("zoneR"), FText::FromString(TEXT("Residential")), TEXT("Zones"), FLinearColor(0.22f, 0.6f, 0.28f), 1 });
-	Ui->RegisterTool({ TEXT("zoneC"), FText::FromString(TEXT("Commercial")),  TEXT("Zones"), FLinearColor(0.22f, 0.4f, 0.78f), 2 });
-	Ui->RegisterTool({ TEXT("zoneI"), FText::FromString(TEXT("Industrial")),  TEXT("Zones"), FLinearColor(0.78f, 0.68f, 0.15f), 3 });
+	// Register Core's tools; the toolbar is built from this list. The IconPath is a repo-relative PNG
+	// following the module convention: drop that file in and the round button shows it, else a
+	// placeholder (see Modules/Core/ui/README.md).
+	Ui->RegisterTool({ TEXT("select"), FText::FromString(TEXT("Select")), NAME_None, FLinearColor(0.45f, 0.45f, 0.5f), 0, TEXT("Modules/Core/ui/tool_select.png") });
+	Ui->RegisterTool({ TEXT("road"), FText::FromString(TEXT("Road")), TEXT("Build"), FLinearColor(0.55f, 0.55f, 0.6f), 0, TEXT("Modules/Core/ui/tool_road.png") });
+	Ui->RegisterTool({ TEXT("zoneR"), FText::FromString(TEXT("Residential")), TEXT("Zones"), FLinearColor(0.22f, 0.6f, 0.28f), 1, TEXT("Modules/Core/ui/tool_zone_residential.png") });
+	Ui->RegisterTool({ TEXT("zoneC"), FText::FromString(TEXT("Commercial")),  TEXT("Zones"), FLinearColor(0.22f, 0.4f, 0.78f), 2, TEXT("Modules/Core/ui/tool_zone_commercial.png") });
+	Ui->RegisterTool({ TEXT("zoneI"), FText::FromString(TEXT("Industrial")),  TEXT("Zones"), FLinearColor(0.78f, 0.68f, 0.15f), 3, TEXT("Modules/Core/ui/tool_zone_industrial.png") });
 
 	// Commands (sent by the UI). Argument is a small string id where one is needed.
 	Ui->BindCommand(TEXT("Core.time.setSpeed"), [this](const FString& A)
@@ -112,10 +115,12 @@ void UCitySimSubsystem::RegisterCoreUI()
 	});
 
 	// Data-map overlays (info views). None draws nothing; Zones colours each cell by its painted zone.
-	Ui->RegisterOverlay({ TEXT("none"), FText::FromString(TEXT("None")), {}, [](int32, int32) { return 0; } });
+	Ui->RegisterOverlay({ TEXT("none"), FText::FromString(TEXT("Clear view")), {}, [](int32, int32) { return 0; },
+		TEXT("Modules/Core/ui/view_none.png") });
 	Ui->RegisterOverlay({ TEXT("zones"), FText::FromString(TEXT("Zones")),
 		{ FLinearColor(0.22f, 0.6f, 0.28f), FLinearColor(0.22f, 0.4f, 0.78f), FLinearColor(0.78f, 0.68f, 0.15f) },
-		[this](int32 CellX, int32 CellY) { return static_cast<int32>(ZoneAt(CellX, CellY)); } });
+		[this](int32 CellX, int32 CellY) { return static_cast<int32>(ZoneAt(CellX, CellY)); },
+		TEXT("Modules/Core/ui/view_zones.png") });
 
 	Ui->BindValue(TEXT("Core.overlay.currentId"), [this] { return FText::FromName(CurrentOverlayId); });
 	Ui->BindCommand(TEXT("Core.overlay.set"), [this](const FString& A) { SetOverlayId(FName(*A)); });

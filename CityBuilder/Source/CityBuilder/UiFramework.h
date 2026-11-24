@@ -15,6 +15,7 @@ struct FUiTool
 	FName Category;                                          // NAME_None = ungrouped (e.g. Select)
 	FLinearColor Accent = FLinearColor(0.45f, 0.45f, 0.5f);  // highlight colour when active
 	int32 ZoneValue = 0;                                     // >0: paints this zone-grid value
+	FString IconPath;                                        // repo-relative PNG (module convention); empty = placeholder
 };
 
 // A data-map overlay (info view). Category(cell) returns 0 (no tile) or 1..Palette.Num(); the renderer
@@ -25,6 +26,7 @@ struct FUiOverlay
 	FText Label;
 	TArray<FLinearColor> Palette;
 	TFunction<int32(int32 CellX, int32 CellY)> Category;
+	FString IconPath;                                        // repo-relative PNG (module convention); empty = placeholder
 };
 
 // One section of the building inspector. Build() fills Title/Body for the current selection and returns

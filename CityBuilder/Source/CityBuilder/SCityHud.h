@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
+#include "UiFramework.h"
 
 class UCitySimSubsystem;
 
@@ -24,7 +25,13 @@ private:
 	void Send(FName Name, const FString& Arg = FString()) const;
 
 	FText GetStatsText() const;
-	TSharedRef<SWidget> MakeSpeedButton(const FString& Label, const FString& SpeedId);
-	TSharedRef<SWidget> MakeToolButton(const FText& Label, FName ToolId, const FLinearColor& Accent);
-	TSharedRef<SWidget> MakeOverlayButton(const FText& Label, FName OverlayId);
+
+	// A CS-style round icon button. Loads the icon at IconPath (module convention) or draws Fallback
+	// text; tints the circle with Accent when IsActive() is true. OnClick fires the command.
+	TSharedRef<SWidget> MakeIconButton(const FString& IconPath, const FText& Tooltip, const FString& Fallback,
+		TFunction<bool()> IsActive, const FLinearColor& Accent, TFunction<void()> OnClick);
+
+	TSharedRef<SWidget> MakeSpeedButton(const FString& IconPath, const FText& Tooltip, const FString& Fallback, const FString& SpeedId);
+	TSharedRef<SWidget> MakeToolButton(const FUiTool& Tool);
+	TSharedRef<SWidget> MakeOverlayButton(const FUiOverlay& Overlay);
 };

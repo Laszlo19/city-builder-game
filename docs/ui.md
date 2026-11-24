@@ -23,6 +23,13 @@ The UI framework is **core**, and every module — **SimCore included** — hook
   the core knowing about it, and never by replacing the core UI (the CS2-at-launch lesson).
 - **Panels are data** (`schemas/panel.schema.json`): a fixed set of widgets (text, stat, bar, graph, list,
   table, toggle, slider, button, tool-grid) the core draws consistently; Lua only for unusual cases.
+- **Look (Cities: Skylines style).** The main menu is a full-width **black strip** across the middle
+  (title + New / Load / Quit); the in-game HUD is a **black bottom bar**. Every tool, info view and
+  control is a **round icon button**. Icons are **drop-in PNGs loaded at runtime by name** — a module
+  names its icon in the manifest (`provides.tools[].icon`, e.g. `ui/tool_road.png`), and dropping that
+  file in makes it appear with no rebuild; a missing file falls back to a generated placeholder so the
+  game always runs. Prototype: `CityIcons.*` (loader), `SCityHud`/`SCityMenu`; names in
+  `Modules/Core/ui/README.md`.
 - **Inspector = one section per behavior.** Selecting a building shows a section from each behavior/module it
   has; each module explains its own part in plain language (the "transparent economy" pillar).
 

@@ -5,6 +5,7 @@
 #include "Widgets/SWidget.h"
 #include "SimBridge.h"
 #include "UiFramework.h"
+#include "CityIcons.h"
 #include "CitySimSubsystem.generated.h"
 
 // Simulation speed selected from the HUD.
@@ -50,6 +51,9 @@ public:
 
 	// The UI framework registry (named bindings + commands). Widgets read/send through this.
 	FUiFramework& UI() const { return *Ui; }
+
+	// Runtime icon loader (round module icons). Widgets ask for a tool/overlay icon by its path.
+	FCityIconCache& Icons() const { return *IconCache; }
 
 	// App flow (driven by the menu / keys).
 	EAppState GetAppState() const { return State; }
@@ -110,6 +114,7 @@ private:
 
 	TUniquePtr<FSimBridge> Bridge;
 	TUniquePtr<FUiFramework> Ui;
+	TUniquePtr<FCityIconCache> IconCache;
 	TSharedPtr<SWidget> Hud;
 	TSharedPtr<SWidget> Menu;
 	TSharedPtr<SWidget> Inspector;

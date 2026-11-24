@@ -1,12 +1,28 @@
 #include "SCityHud.h"
 
+#include "CityIcons.h"
 #include "CitySimSubsystem.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Images/SImage.h"
 #include "Styling/CoreStyle.h"
+#include "Styling/SlateTypes.h"
+
+namespace
+{
+	// Circle fill when a button is not active (dark neutral); active uses the tool/overlay accent.
+	const FLinearColor IdleCircle(0.16f, 0.16f, 0.19f, 1.f);
+
+	// First visible character of a label, used as a placeholder glyph when no icon file is present.
+	FString FirstGlyph(const FText& Label)
+	{
+		const FString S = Label.ToString();
+		return S.IsEmpty() ? TEXT("?") : S.Left(1).ToUpper();
+	}
+}
 
 FText SCityHud::Read(FName Name) const
 {
@@ -29,41 +45,32 @@ void SCityHud::Construct(const FArguments& InArgs)
 	// Only the bar and buttons are hit-testable; the rest of the screen passes input to the game.
 	SetVisibility(EVisibility::SelfHitTestInvisible);
 
-	// Build the toolbar from the registered tools, inserting a label when the category changes.
+	// Build the toolbar from the registered tools; a wider gap marks a change of category.
 	TSharedRef<SHorizontalBox> ToolBar = SNew(SHorizontalBox);
 	if (const UCitySimSubsystem* S = Sim.Get())
 	{
 		FName LastCategory = NAME_None;
+		bool bFirst = true;
 		for (const FUiTool& Tool : S->UI().Tools())
 		{
-			if (!Tool.Category.IsNone() && Tool.Category != LastCategory)
-			{
-				ToolBar->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(14.f, 0.f, 4.f, 0.f)
-				[
-					SNew(STextBlock)
-					.Text(FText::FromString(Tool.Category.ToString() + TEXT(":")))
-					.ColorAndOpacity(FLinearColor(0.7f, 0.7f, 0.7f))
-				];
-				LastCategory = Tool.Category;
-			}
-			ToolBar->AddSlot().AutoWidth().Padding(3.f, 0.f)
+			const float LeftPad = (!bFirst && Tool.Category != LastCategory) ? 16.f : 4.f;
+			ToolBar->AddSlot().AutoWidth().Padding(LeftPad, 0.f, 4.f, 0.f)
 			[
-				MakeToolButton(Tool.Label, Tool.Id, Tool.Accent)
+				MakeToolButton(Tool)
 			];
+			LastCategory = Tool.Category;
+			bFirst = false;
 		}
 
-		// Overlay (info view) toggles after the tools.
+		// Overlay (info view) toggles after a wider gap.
 		if (S->UI().Overlays().Num() > 0)
 		{
-			ToolBar->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(18.f, 0.f, 4.f, 0.f)
-			[
-				SNew(STextBlock).Text(FText::FromString(TEXT("View:"))).ColorAndOpacity(FLinearColor(0.7f, 0.7f, 0.7f))
-			];
 			for (const FUiOverlay& Overlay : S->UI().Overlays())
 			{
-				ToolBar->AddSlot().AutoWidth().Padding(3.f, 0.f)
+				const bool bLead = (&Overlay == &S->UI().Overlays()[0]);
+				ToolBar->AddSlot().AutoWidth().Padding(bLead ? 18.f : 4.f, 0.f, 4.f, 0.f)
 				[
-					MakeOverlayButton(Overlay.Label, Overlay.Id)
+					MakeOverlayButton(Overlay)
 				];
 			}
 		}
@@ -74,11 +81,11 @@ void SCityHud::Construct(const FArguments& InArgs)
 	.HAlign(HAlign_Fill)
 	[
 		SNew(SBox)
-		.HeightOverride(78.f)
+		.HeightOverride(84.f)
 		[
 			SNew(SBorder)
 			.BorderImage(FCoreStyle::Get().GetDefaultBrush())
-			.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.03f, 0.93f))
+			.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.03f, 0.94f))
 			.VAlign(VAlign_Center)
 			.Padding(FMargin(22.f, 6.f))
 			[
@@ -93,71 +100,102 @@ void SCityHud::Construct(const FArguments& InArgs)
 					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 13))
 				]
 
-				// Middle: build tools, built from the UI tool registry.
+				// Middle: build tools + info views, as round icon buttons from the registry.
 				+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Center).VAlign(VAlign_Center)
 				[
 					ToolBar
 				]
 
-				// Right: speed controls.
+				// Right: save / menu, then speed controls — all round icon buttons.
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
 					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)[ MakeSpeedButton(TEXT("Pause"), TEXT("paused")) ]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)[ MakeSpeedButton(TEXT("1x"), TEXT("normal")) ]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)[ MakeSpeedButton(TEXT("Fast"), TEXT("fast")) ]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(4.f, 0.f)
+					[ MakeIconButton(TEXT("Modules/Core/ui/app_save.png"), FText::FromString(TEXT("Save (F5)")), TEXT("S"),
+						[] { return false; }, FLinearColor(0.3f, 0.3f, 0.35f), [this] { Send(TEXT("Core.app.save")); }) ]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(4.f, 0.f, 14.f, 0.f)
+					[ MakeIconButton(TEXT("Modules/Core/ui/app_menu.png"), FText::FromString(TEXT("Main menu (M)")), TEXT("M"),
+						[] { return false; }, FLinearColor(0.3f, 0.3f, 0.35f), [this] { Send(TEXT("Core.app.menu")); }) ]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)[ MakeSpeedButton(TEXT("Modules/Core/ui/time_pause.png"), FText::FromString(TEXT("Pause")), TEXT("II"), TEXT("paused")) ]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)[ MakeSpeedButton(TEXT("Modules/Core/ui/time_play.png"),  FText::FromString(TEXT("1x")),    TEXT(">"),  TEXT("normal")) ]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(3.f, 0.f)[ MakeSpeedButton(TEXT("Modules/Core/ui/time_fast.png"),  FText::FromString(TEXT("Fast")),  TEXT(">>"), TEXT("fast")) ]
 				]
 			]
 		]
 	];
 }
 
-TSharedRef<SWidget> SCityHud::MakeSpeedButton(const FString& Label, const FString& SpeedId)
+TSharedRef<SWidget> SCityHud::MakeIconButton(const FString& IconPath, const FText& Tooltip, const FString& Fallback,
+	TFunction<bool()> IsActive, const FLinearColor& Accent, TFunction<void()> OnClick)
 {
-	return SNew(SButton)
-		.ContentPadding(FMargin(16.f, 6.f))
-		.ButtonColorAndOpacity_Lambda([this, SpeedId]() -> FSlateColor
-		{
-			const bool bActive = Read(TEXT("Core.time.speedId")).ToString() == SpeedId;
-			return bActive ? FSlateColor(FLinearColor(0.18f, 0.5f, 0.9f, 1.f))
-			               : FSlateColor(FLinearColor(0.22f, 0.22f, 0.25f));
-		})
-		.OnClicked_Lambda([this, SpeedId]() -> FReply { Send(TEXT("Core.time.setSpeed"), SpeedId); return FReply::Handled(); })
+	const UCitySimSubsystem* S = Sim.Get();
+	const FSlateBrush* Icon = S ? S->Icons().Get(IconPath) : nullptr;
+
+	// Icon image if the file loaded, otherwise a bold placeholder glyph.
+	TSharedRef<SWidget> Inner = Icon
+		? StaticCastSharedRef<SWidget>(
+			SNew(SBox).WidthOverride(26.f).HeightOverride(26.f)
+			[ SNew(SImage).Image(Icon) ])
+		: StaticCastSharedRef<SWidget>(
+			SNew(STextBlock)
+			.Text(FText::FromString(Fallback))
+			.ColorAndOpacity(FLinearColor::White)
+			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13)));
+
+	// A borderless button so the circle (and its dynamic tint) comes entirely from the SBorder child.
+	const FButtonStyle& NoBorder = FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder");
+
+	TFunction<bool()> ActiveFn = MoveTemp(IsActive);
+	FLinearColor AccentCopy = Accent;
+
+	return SNew(SBox).WidthOverride(46.f).HeightOverride(46.f)
+	[
+		SNew(SButton)
+		.ButtonStyle(&NoBorder)
+		.ContentPadding(FMargin(0.f))
+		.ToolTipText(Tooltip)
+		.OnClicked_Lambda([OnClick = MoveTemp(OnClick)]() -> FReply { OnClick(); return FReply::Handled(); })
 		[
-			SNew(STextBlock).Text(FText::FromString(Label)).ColorAndOpacity(FLinearColor::White)
-		];
+			SNew(SBorder)
+			.BorderImage(CityCircleBrush())
+			.BorderBackgroundColor_Lambda([ActiveFn, AccentCopy]() -> FSlateColor
+			{
+				return FSlateColor(ActiveFn() ? AccentCopy : IdleCircle);
+			})
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			.Padding(FMargin(0.f))
+			[
+				Inner
+			]
+		]
+	];
 }
 
-TSharedRef<SWidget> SCityHud::MakeToolButton(const FText& Label, FName ToolId, const FLinearColor& Accent)
+TSharedRef<SWidget> SCityHud::MakeToolButton(const FUiTool& Tool)
 {
-	const FString Id = ToolId.ToString();
-	return SNew(SButton)
-		.ContentPadding(FMargin(12.f, 6.f))
-		.ButtonColorAndOpacity_Lambda([this, Id, Accent]() -> FSlateColor
-		{
-			const bool bActive = Read(TEXT("Core.tool.currentId")).ToString() == Id;
-			return bActive ? FSlateColor(Accent) : FSlateColor(FLinearColor(0.22f, 0.22f, 0.25f));
-		})
-		.OnClicked_Lambda([this, Id]() -> FReply { Send(TEXT("Core.tool.set"), Id); return FReply::Handled(); })
-		[
-			SNew(STextBlock).Text(Label).ColorAndOpacity(FLinearColor::White)
-		];
+	const FString Id = Tool.Id.ToString();
+	return MakeIconButton(Tool.IconPath, Tool.Label, FirstGlyph(Tool.Label),
+		[this, Id] { return Read(TEXT("Core.tool.currentId")).ToString() == Id; },
+		Tool.Accent,
+		[this, Id] { Send(TEXT("Core.tool.set"), Id); });
 }
 
-TSharedRef<SWidget> SCityHud::MakeOverlayButton(const FText& Label, FName OverlayId)
+TSharedRef<SWidget> SCityHud::MakeOverlayButton(const FUiOverlay& Overlay)
 {
-	const FString Id = OverlayId.ToString();
-	return SNew(SButton)
-		.ContentPadding(FMargin(10.f, 6.f))
-		.ButtonColorAndOpacity_Lambda([this, Id]() -> FSlateColor
-		{
-			const bool bActive = Read(TEXT("Core.overlay.currentId")).ToString() == Id;
-			return bActive ? FSlateColor(FLinearColor(0.4f, 0.5f, 0.7f)) : FSlateColor(FLinearColor(0.22f, 0.22f, 0.25f));
-		})
-		.OnClicked_Lambda([this, Id]() -> FReply { Send(TEXT("Core.overlay.set"), Id); return FReply::Handled(); })
-		[
-			SNew(STextBlock).Text(Label).ColorAndOpacity(FLinearColor::White)
-		];
+	const FString Id = Overlay.Id.ToString();
+	return MakeIconButton(Overlay.IconPath, Overlay.Label, FirstGlyph(Overlay.Label),
+		[this, Id] { return Read(TEXT("Core.overlay.currentId")).ToString() == Id; },
+		FLinearColor(0.4f, 0.5f, 0.7f),
+		[this, Id] { Send(TEXT("Core.overlay.set"), Id); });
+}
+
+TSharedRef<SWidget> SCityHud::MakeSpeedButton(const FString& IconPath, const FText& Tooltip, const FString& Fallback, const FString& SpeedId)
+{
+	return MakeIconButton(IconPath, Tooltip, Fallback,
+		[this, SpeedId] { return Read(TEXT("Core.time.speedId")).ToString() == SpeedId; },
+		FLinearColor(0.18f, 0.5f, 0.9f),
+		[this, SpeedId] { Send(TEXT("Core.time.setSpeed"), SpeedId); });
 }
 
 FText SCityHud::GetStatsText() const
@@ -169,7 +207,7 @@ FText SCityHud::GetStatsText() const
 	}
 
 	const FString Str = FString::Printf(
-		TEXT("Pop %s     %s     Avg commute %s\nBuildings %s     %s fps     speed [%s]   (1/2/3 speed, LMB inspect, F5 save, M menu)"),
+		TEXT("Pop %s     %s     Avg commute %s\nBuildings %s     %s fps     speed [%s]   (1/2/3 speed, LMB inspect)"),
 		*Read(TEXT("Core.sim.population")).ToString(),
 		*Read(TEXT("Core.sim.clock")).ToString(),
 		*Read(TEXT("Core.sim.avgCommute")).ToString(),

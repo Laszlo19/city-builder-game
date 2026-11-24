@@ -54,6 +54,22 @@ mostly community/modder docs, so treat specifics as "best available", not offici
 7. **Debug UI is just another module** (`Modules/Debug`, Dear ImGui) hooking the same framework — nothing
    special, and stripped from player builds (`validate.py --player-build`).
 
+## Main menu, bottom bar & round icons (what to copy for the look)
+
+- **CS1/CS2 main menu:** a dark panel/strip with a short list of actions (New game, Load, Quit,
+  Options). No deep nesting at the top level. → Ours: a full-width **black strip** across the vertical
+  middle, title + New City / Load City / Quit in a row. Load hides when there is no save.
+- **CS bottom toolbar:** a dark bar; tools are compact **round/square icon buttons** grouped by
+  category, the active one highlighted, hover shows a tooltip. Info views are a parallel set of icon
+  toggles. → Ours: a **black bottom bar**, round icon buttons built from the tool/overlay registry,
+  active button tinted with the module's accent, tooltips from the label (so placeholder icons are
+  still usable). Speed and save/menu are round icons too, for one consistent language.
+- **Icons as data, not cooked assets:** CS loads toolbar/building thumbnails from files named in the
+  asset/mod, so modders swap art by dropping files in. → Ours: icons are PNGs loaded **at runtime by
+  path** (the manifest's `icon` field), with a generated placeholder when the file is absent — modders
+  (and we) change art with no rebuild. **Learn-ideas rule:** copy the layout and the data-driven icon
+  idea, never their sprite files (copyrighted).
+
 ## Sources
 
 - CS1 ColossalFramework.UI (UIView / AddUIComponent): https://skylines-modding-docs.readthedocs.io/en/master/modding/Development/How-to-Use-ColossalFramework.UI.html
