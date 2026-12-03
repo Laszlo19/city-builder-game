@@ -17,6 +17,8 @@ Detail split out of CLAUDE.md. The locked-in choices and why, so they aren't re-
 | Tourists | real visitor entities | consistent with "no fake population" |
 | Platforms | Windows, macOS, Linux; no consoles | solo dev; certification, devkits, controller UI |
 | Online | offline-first; every online feature optional and graceful | SimCity 2013 always-online lesson (see docs/future-design.md) |
+| Regions | periodic async exchange, real cross-city commuters, AI fallback | SimCity 2013 regions without its flaws (see docs/future-design.md) |
+| Military | late module; temporary damage; snapshot attacks | fun without destroying others' work (see docs/future-design.md) |
 | Version control | git + LFS on GitHub (free tier) | backups, safe AI-driven changes |
 | UI | first-class focus; one framework, every module (incl SimCore) hooks in via named bindings/commands; panels are data; UMG/Common UI player + ImGui debug; debug is a module | learn from CS2's weak, unmoddable launch UI |
 | Research | study Cities: Skylines (and peers) before designing any system | learn from their wins and mistakes |
