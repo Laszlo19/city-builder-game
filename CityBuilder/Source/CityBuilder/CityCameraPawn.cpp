@@ -20,8 +20,7 @@ ACityCameraPawn::ACityCameraPawn()
 	SpringArm->TargetArmLength = CurrentArm;
 	SpringArm->bDoCollisionTest = false;
 	SpringArm->SetRelativeRotation(FRotator(CameraPitch, 0.f, 0.f));
-	SpringArm->bEnableCameraLag = true;
-	SpringArm->CameraLagSpeed = 12.f;
+	SpringArm->bEnableCameraLag = false;   // lag made rotation jitter
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
@@ -51,6 +50,55 @@ void ACityCameraPawn::SetupPlayerInputComponent(UInputComponent* InInputComponen
 	InInputComponent->BindKey(EKeys::F5, IE_Pressed, this, &ACityCameraPawn::SaveGame);
 	InInputComponent->BindKey(EKeys::M, IE_Pressed, this, &ACityCameraPawn::BackToMenu);
 	InInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ACityCameraPawn::BackToMenu);
+	// Right mouse = rotate/tilt, middle mouse = pan. Press captures the mouse (relative delta, no
+	// jitter); release restores the free cursor for clicking.
+	InInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ACityCameraPawn::OnRotatePressed);
+	InInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, this, &ACityCameraPawn::OnRotateReleased);
+	InInputComponent->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &ACityCameraPawn::OnPanPressed);
+	InInputComponent->BindKey(EKeys::MiddleMouseButton, IE_Released, this, &ACityCameraPawn::OnPanReleased);
+}
+
+void ACityCameraPawn::OnRotatePressed()
+{
+	bDragRotate = true;
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->SetInputMode(FInputModeGameOnly());   // capture + relative mouse
+	}
+}
+
+void ACityCameraPawn::OnRotateReleased()
+{
+	bDragRotate = false;
+	RestoreCursorIfIdle();
+}
+
+void ACityCameraPawn::OnPanPressed()
+{
+	bDragPan = true;
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void ACityCameraPawn::OnPanReleased()
+{
+	bDragPan = false;
+	RestoreCursorIfIdle();
+}
+
+void ACityCameraPawn::RestoreCursorIfIdle()
+{
+	if (bDragRotate || bDragPan)
+	{
+		return;   // another drag still active
+	}
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->bShowMouseCursor = true;
+		PC->SetInputMode(FInputModeGameAndUI());
+	}
 }
 
 void ACityCameraPawn::ZoomIn()  { TargetArm = FMath::Clamp(TargetArm * 0.85f, MinArm, MaxArm); }
@@ -66,25 +114,25 @@ void ACityCameraPawn::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// Rotate + tilt by dragging the middle mouse (uses cursor movement, since the cursor is free).
-	float MouseX = 0.f, MouseY = 0.f;
-	const bool bHaveMouse = PC->GetMousePosition(MouseX, MouseY);
-	const FVector2D Mouse(MouseX, MouseY);
-	if (PC->IsInputKeyDown(EKeys::MiddleMouseButton) && bHaveMouse)
+	// Mouse drag using the captured relative delta (capture is toggled on RMB/MMB press/release).
+	if (bDragRotate || bDragPan)
 	{
-		if (bRotating)
+		float DX = 0.f, DY = 0.f;
+		PC->GetInputMouseDelta(DX, DY);
+		if (bDragRotate)
 		{
-			const FVector2D Delta = Mouse - LastMouse;
-			CameraYaw += Delta.X * 0.4f;
-			CameraPitch = FMath::Clamp(CameraPitch - Delta.Y * 0.3f, MinPitch, MaxPitch);
+			CameraYaw += DX * 3.0f;
+			CameraPitch = FMath::Clamp(CameraPitch + DY * 3.0f, MinPitch, MaxPitch);
 		}
-		bRotating = true;
+		else   // pan the ground; scales with zoom
+		{
+			const FRotator YawRot(0.f, CameraYaw, 0.f);
+			const FVector F = YawRot.RotateVector(FVector::ForwardVector);
+			const FVector R = YawRot.RotateVector(FVector::RightVector);
+			const float K = CurrentArm * 0.02f;
+			AddActorWorldOffset(-(R * DX + F * DY) * K, false);
+		}
 	}
-	else
-	{
-		bRotating = false;
-	}
-	LastMouse = Mouse;
 
 	// Keyboard rotate.
 	if (PC->IsInputKeyDown(EKeys::Q)) { CameraYaw -= RotSpeedDeg * DeltaSeconds; }
@@ -164,15 +212,8 @@ void ACityCameraPawn::OnLeftPressed()
 	{
 		return;
 	}
-	if (S->GetTool() == ETool::Select)
-	{
-		S->SelectBuildingAt(Sim.X, Sim.Y);
-	}
-	else
-	{
-		S->PaintZoneAt(Sim.X, Sim.Y);
-		bPainting = true;   // keep painting while dragging (see Tick)
-	}
+	S->ToolClickAt(Sim.X, Sim.Y);
+	bPainting = S->CurrentToolPaints();   // only zone tools keep painting while dragging (see Tick)
 }
 
 void ACityCameraPawn::SpeedPaused()

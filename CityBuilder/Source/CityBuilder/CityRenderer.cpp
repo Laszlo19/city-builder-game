@@ -63,15 +63,19 @@ ACityRenderer::ACityRenderer()
 	Citizens->SetupAttachment(Root);
 	SetupInstances(Citizens);
 
-	ZonesR = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("ZonesR"));
-	ZonesR->SetupAttachment(Root);
-	SetupInstances(ZonesR);
-	ZonesC = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("ZonesC"));
-	ZonesC->SetupAttachment(Root);
-	SetupInstances(ZonesC);
-	ZonesI = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("ZonesI"));
-	ZonesI->SetupAttachment(Root);
-	SetupInstances(ZonesI);
+	Roads = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Roads"));
+	Roads->SetupAttachment(Root);
+	SetupInstances(Roads);
+
+	Overlay0 = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Overlay0"));
+	Overlay0->SetupAttachment(Root);
+	SetupInstances(Overlay0);
+	Overlay1 = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Overlay1"));
+	Overlay1->SetupAttachment(Root);
+	SetupInstances(Overlay1);
+	Overlay2 = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Overlay2"));
+	Overlay2->SetupAttachment(Root);
+	SetupInstances(Overlay2);
 }
 
 void ACityRenderer::Tick(float DeltaSeconds)
@@ -106,7 +110,11 @@ void ACityRenderer::Tick(float DeltaSeconds)
 
 	if (Sub->ConsumeZonesDirty())
 	{
-		RebuildZones(Sub);
+		RebuildOverlay(Sub);
+	}
+	if (Sub->ConsumeRoadsDirty())
+	{
+		RebuildRoads(Sub);
 	}
 
 	RefreshTimer += DeltaSeconds;
@@ -127,30 +135,80 @@ void ACityRenderer::ClearCity()
 	BuildingsRes->ClearInstances();
 	BuildingsWork->ClearInstances();
 	Citizens->ClearInstances();
-	ZonesR->ClearInstances();
-	ZonesC->ClearInstances();
-	ZonesI->ClearInstances();
+	Roads->ClearInstances();
+	Overlay0->ClearInstances();
+	Overlay1->ClearInstances();
+	Overlay2->ClearInstances();
 }
 
-void ACityRenderer::RebuildZones(UCitySimSubsystem* Sub)
+void ACityRenderer::RebuildRoads(UCitySimSubsystem* Sub)
 {
-	ZonesR->ClearInstances();
-	ZonesC->ClearInstances();
-	ZonesI->ClearInstances();
+	Roads->ClearInstances();
+	if (!Sub)
+	{
+		return;
+	}
+	const int32 N = Sub->RoadSegmentCount();
+	const float WidthM = 8.f;
+	const float ThickM = 0.4f;
+	TArray<FTransform> Xf;
+	Xf.Reserve(N);
+	for (int32 i = 0; i < N; ++i)
+	{
+		FVector2D A, B;
+		if (!Sub->GetRoadSegment(i, A, B))
+		{
+			continue;
+		}
+		const FVector2D WA = CityWorld::ToWorldXY(A.X, A.Y);
+		const FVector2D WB = CityWorld::ToWorldXY(B.X, B.Y);
+		const FVector2D Mid = (WA + WB) * 0.5f;
+		const FVector2D D = WB - WA;
+		const float LenM = D.Size() / CityWorld::MetersToUU;
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X));
+
+		FTransform T;
+		T.SetRotation(FRotator(0.f, Yaw, 0.f).Quaternion());
+		T.SetScale3D(FVector(LenM, WidthM, ThickM));   // cube is 1 m: X=length, Y=width, Z=thickness (metres)
+		T.SetLocation(FVector(Mid.X, Mid.Y, 20.f));    // just above the ground, over zone tiles
+		Xf.Add(T);
+	}
+	if (Xf.Num() > 0)
+	{
+		Roads->AddInstances(Xf, false);
+	}
+}
+
+void ACityRenderer::RebuildOverlay(UCitySimSubsystem* Sub)
+{
+	UInstancedStaticMeshComponent* Tiles[3] = { Overlay0, Overlay1, Overlay2 };
+	for (UInstancedStaticMeshComponent* T : Tiles) { T->ClearInstances(); }
 	if (!Sub)
 	{
 		return;
 	}
 
+	// Draw the active overlay: colour each cell by its category (1..N) using the overlay's palette.
+	const FUiOverlay* O = Sub->UI().FindOverlay(Sub->GetOverlayId());
+	if (!O || O->Palette.Num() == 0 || !O->Category)
+	{
+		return;   // "none" or no data
+	}
+	const int32 NColors = FMath::Min(O->Palette.Num(), 3);
+	for (int32 i = 0; i < NColors; ++i)
+	{
+		TintComponent(Tiles[i], O->Palette[i], this);
+	}
+
 	const int32 Side = UCitySimSubsystem::ZoneSide;
 	const float CellM = UCitySimSubsystem::ZoneCellMeters();
-	TArray<FTransform> R, C, I;
+	TArray<FTransform> Buckets[3];
 	for (int32 cy = 0; cy < Side; ++cy)
 	{
 		for (int32 cx = 0; cx < Side; ++cx)
 		{
-			const uint8 Z = Sub->ZoneAt(cx, cy);
-			if (Z == 0)
+			const int32 Cat = O->Category(cx, cy);
+			if (Cat < 1 || Cat > NColors)
 			{
 				continue;
 			}
@@ -158,12 +216,13 @@ void ACityRenderer::RebuildZones(UCitySimSubsystem* Sub)
 			FTransform T;
 			T.SetScale3D(FVector(CellM, CellM, 1.f));    // engine plane is 1 m -> scale = cell size in metres
 			T.SetLocation(FVector(P.X, P.Y, 12.f));      // just above the ground
-			(Z == 1 ? R : (Z == 2 ? C : I)).Add(T);
+			Buckets[Cat - 1].Add(T);
 		}
 	}
-	if (R.Num() > 0) { ZonesR->AddInstances(R, false); }
-	if (C.Num() > 0) { ZonesC->AddInstances(C, false); }
-	if (I.Num() > 0) { ZonesI->AddInstances(I, false); }
+	for (int32 i = 0; i < 3; ++i)
+	{
+		if (Buckets[i].Num() > 0) { Tiles[i]->AddInstances(Buckets[i], false); }
+	}
 }
 
 FVector2D ACityRenderer::CameraSimCenter() const
@@ -293,16 +352,20 @@ void ACityRenderer::BuildCity(UCitySimSubsystem* Sub)
 	TintComponent(Citizens, FLinearColor(1.f, 0.45f, 0.05f), this);
 	Citizens->SetCullDistances(/*Start=*/160000, /*End=*/230000);
 
-	// Zone overlay tiles: flat planes tinted to match the HUD zone buttons.
+	// Roads: dark grey boxes stretched along each drawn segment.
+	if (UStaticMesh* Cube = LoadCube())
+	{
+		Roads->SetStaticMesh(Cube);
+	}
+	TintComponent(Roads, FLinearColor(0.09f, 0.09f, 0.1f), this);
+
+	// Overlay tiles: flat planes; colour is set per active overlay in RebuildOverlay().
 	if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
 	{
-		ZonesR->SetStaticMesh(Plane);
-		ZonesC->SetStaticMesh(Plane);
-		ZonesI->SetStaticMesh(Plane);
+		Overlay0->SetStaticMesh(Plane);
+		Overlay1->SetStaticMesh(Plane);
+		Overlay2->SetStaticMesh(Plane);
 	}
-	TintComponent(ZonesR, FLinearColor(0.22f, 0.6f, 0.28f), this);
-	TintComponent(ZonesC, FLinearColor(0.22f, 0.4f, 0.78f), this);
-	TintComponent(ZonesI, FLinearColor(0.78f, 0.68f, 0.15f), this);
 
 	UE_LOG(LogTemp, Display, TEXT("CityRenderer: %d residential + %d workplace boxes"), ResXf.Num(), WorkXf.Num());
 }

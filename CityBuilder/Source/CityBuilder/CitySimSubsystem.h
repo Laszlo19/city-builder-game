@@ -4,7 +4,11 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "Widgets/SWidget.h"
 #include "SimBridge.h"
+#include "UiFramework.h"
+#include "CityIcons.h"
 #include "CitySimSubsystem.generated.h"
+
+class UUserWidget;
 
 // Simulation speed selected from the HUD.
 enum class ESimSpeed : uint8
@@ -22,13 +26,12 @@ enum class EAppState : uint8
 	InGame
 };
 
-// Active build tool. The numeric values double as zone-grid cell values (Select = 0 = unzoned).
-enum class ETool : uint8
+// A drawn road segment (endpoints in SimCore metres). Nodes are segment endpoints for now; the SimCore
+// graph hookup (commutes on roads) is a later slice.
+struct FRoadSegment
 {
-	Select = 0,
-	ZoneResidential = 1,
-	ZoneCommercial = 2,
-	ZoneIndustrial = 3
+	FVector2D A;
+	FVector2D B;
 };
 
 // Owns the single authoritative SimCore simulation for a game world and drives the app flow:
@@ -48,6 +51,12 @@ public:
 
 	FSimBridge* GetSim() const { return Bridge.Get(); }
 
+	// The UI framework registry (named bindings + commands). Widgets read/send through this.
+	FUiFramework& UI() const { return *Ui; }
+
+	// Runtime icon loader (round module icons). Widgets ask for a tool/overlay icon by its path.
+	FCityIconCache& Icons() const { return *IconCache; }
+
 	// App flow (driven by the menu / keys).
 	EAppState GetAppState() const { return State; }
 	void NewCity();
@@ -61,13 +70,26 @@ public:
 	void SelectBuildingAt(float XMeters, float YMeters);
 	int32 GetSelectedBuilding() const { return SelectedBuilding; }
 
-	// Tools + zoning.
-	ETool GetTool() const { return CurrentTool; }
-	void SetTool(ETool InTool) { CurrentTool = InTool; }
+	// Tools + zoning. Tools are registered in the UI framework; the active one is a string id.
+	FName GetToolId() const { return CurrentToolId; }
+	void SetToolId(FName Id) { CurrentToolId = Id; bHasPendingRoad = false; if (CurrentToolPaints()) { SetOverlayId(FName(TEXT("zones"))); } }
+	bool CurrentToolPaints() const;                     // true if the active tool paints a zone
 	void PaintZoneAt(float XMeters, float YMeters);     // sets the cell under the point to the tool's zone
+
+	// Dispatch a left-click at a world point (SimCore metres) to the active tool.
+	void ToolClickAt(float XMeters, float YMeters);
+
+	// Drawn roads (render-only for now; SimCore graph + commutes come in later slices).
+	int32 RoadSegmentCount() const { return RoadSegments.Num(); }
+	bool GetRoadSegment(int32 Index, FVector2D& OutA, FVector2D& OutB) const;
+	bool ConsumeRoadsDirty() { const bool b = bRoadsDirty; bRoadsDirty = false; return b; }
 	static constexpr int32 ZoneSide = 200;              // 200 cells across the 20 km map -> 100 m cells
 	static float ZoneCellMeters() { return 20000.f / float(ZoneSide); }
 	uint8 ZoneAt(int32 CellX, int32 CellY) const;
+
+	// Data-map overlay (info view) currently shown. Renders via the renderer; see RegisterCoreUI.
+	FName GetOverlayId() const { return CurrentOverlayId; }
+	void SetOverlayId(FName Id) { CurrentOverlayId = Id; bZonesDirty = true; }
 	bool ConsumeZonesDirty() { const bool b = bZonesDirty; bZonesDirty = false; return b; }
 
 	// Speed control (HUD buttons / keys).
@@ -86,20 +108,37 @@ public:
 
 private:
 	double SpeedToMinutesPerSecond() const;
+	void RegisterCoreUI();
 	void EnsureWidgets();
 	void ApplyInputMode();
 	void EnterInGame();
 	FString SavePath() const;
 
 	TUniquePtr<FSimBridge> Bridge;
+	TUniquePtr<FUiFramework> Ui;
+	TUniquePtr<FCityIconCache> IconCache;
 	TSharedPtr<SWidget> Hud;
-	TSharedPtr<SWidget> Menu;
+	TSharedPtr<SWidget> Menu;              // Slate fallback menu (used until WBP_CityMenu exists)
 	TSharedPtr<SWidget> Inspector;
+
+	// UMG main menu (preferred): a Widget Blueprint deriving from UCityMenuWidget at
+	// /Game/UI/WBP_CityMenu. Loaded if present; otherwise the Slate Menu above is used.
+	UPROPERTY()
+	TObjectPtr<UUserWidget> MenuWidget = nullptr;
+	bool bTriedUmgMenu = false;
 	int32 SelectedBuilding = -1;
 
-	ETool CurrentTool = ETool::Select;
-	TArray<uint8> ZoneGrid;        // ZoneSide*ZoneSide, 0 = unzoned, else ETool value
-	bool bZonesDirty = false;
+	void RoadClickAt(float XMeters, float YMeters);
+
+	FName CurrentToolId = FName(TEXT("select"));
+	FName CurrentOverlayId = FName(TEXT("none"));
+	TArray<uint8> ZoneGrid;        // ZoneSide*ZoneSide, 0 = unzoned, else the tool's ZoneValue
+	bool bZonesDirty = false;      // overlay/zone data changed -> renderer rebuilds overlay tiles
+
+	TArray<FRoadSegment> RoadSegments;
+	FVector2D PendingRoadStart = FVector2D::ZeroVector;
+	bool bHasPendingRoad = false;
+	bool bRoadsDirty = false;
 
 	EAppState State = EAppState::Menu;
 	EAppState LastAppliedState = EAppState::Loading;   // force the first ApplyInputMode
