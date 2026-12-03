@@ -5,22 +5,18 @@ a fresh clone rebuilds. This note says where things stand and how to pick it bac
 
 Repo: https://github.com/Laszlo19/city-builder-game
 
-## Where the work is (branches)
+## Where the work is
 
-**Resume from `ui-cities-skylines-look`** — it is the most complete branch; it contains every commit below
-linearly. All branches are pushed and in sync with origin.
+**Resume from `main`.** Everything was consolidated into `main` (via PR #10) and the old feature branches were
+deleted — there is now a single branch, so `main` is the complete, authoritative state. No open PRs.
 
-| Branch | What it holds | Merged to `main`? |
-|---|---|---|
-| **`ui-cities-skylines-look`** ← **latest, resume here** | everything + CLAUDE.md sliced into `docs/`, CS-style UI (black menu strip + bottom bar, round icon buttons), UMG menu scaffolding (`WBP_CityMenu`), Figma UI guide | no |
-| `unreal-simcore-bridge` | the Unreal prototype through the first CS-look UI commit | no (1 commit behind the branch above) |
-| `unreal-project-setup` | the nested UE 5.8 C++ project skeleton | yes |
-| `simcore-spatial-index` | SimCore near-camera spatial index | yes |
-| `claude-md-late-game-design` | late-game design notes merged into docs | yes |
-| `main` | everything through merged PR #8 (bridge). Local copy is a stale tracking ref; **origin/main is the source of truth** | — |
+What `main` contains: the SimCore library, the nested UE 5.8 prototype, the module format + validator, the full
+docs set, CLAUDE.md sliced into `docs/`, the Cities:Skylines-style UI (black menu strip + bottom bar, round icon
+buttons), the UMG menu scaffolding (`WBP_CityMenu`), and the Figma/UMG UI guides.
 
-Note: local `main` shows "behind 31" — that's only because the local copy wasn't fast-forwarded; origin/main
-is complete. To refresh it later: `git checkout main && git pull`.
+(History note: the work was built across feature branches — `ui-cities-skylines-look`, `unreal-simcore-bridge`,
+`simcore-spatial-index`, `unreal-project-setup`, `claude-md-late-game-design` — all now merged into `main` and
+deleted. The commit history is preserved in `main`.)
 
 ## State of the project (what works)
 
@@ -44,7 +40,7 @@ is complete. To refresh it later: `git checkout main && git pull`.
 ## How to resume later
 
 1. `git clone https://github.com/Laszlo19/city-builder-game.git` (or `git pull` in place).
-2. `git checkout ui-cities-skylines-look`.
+2. `git checkout main` (it's the only branch; the work is all here).
 3. **SimCore:** from `SimCore/` run the CMake build + `simcore_tests` (see CLAUDE.md § Commands).
 4. **Modules:** `python tools/validate.py` to confirm the data side.
 5. **Unreal:** open `CityBuilder/CityBuilder.uproject`. The editor regenerates `Binaries/`, `Intermediate/`,
